@@ -5,6 +5,12 @@
 [![在线预览](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E9%A2%84%E8%A7%88-nianxi.github.io-2F6F4E?style=for-the-badge)](https://nianxi.github.io/treeGenLife/)
 [![下载 TreeLife.html](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-TreeLife.html-1F6FEB?style=for-the-badge)](https://github.com/nianxi/treeGenLife/releases/latest/download/TreeLife.html)
 
+## 效果预览
+
+https://github.com/nianxi/treeGenLife/raw/main/docs/demo.mp4
+
+![TreeLife 效果预览](docs/demo.mp4)
+
 ## 功能
 
 - 开局多颗种子可选（含高山 / 水岸等地形标签），图鉴领养
