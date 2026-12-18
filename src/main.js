@@ -20,9 +20,9 @@ import {
 } from './life/seeds.js'
 import {
   LIFE_DURATION,
-  SEASON_LOOPS,
   lifeStage,
   seasonVisuals,
+  yearFractionAtLife,
 } from './life/seasons.js'
 import { createAmbience } from './audio/ambience.js'
 import { CATALOG_THUMBS } from './life/catalogThumbs.js'
@@ -574,8 +574,8 @@ function tickTreeScale(dt) {
 function currentVisual() {
   if (!state.seed) return null
   const lifeProgress = Math.min(1, state.age / state.seed.lifeSpan)
-  // Age finishes in LIFE_DURATION; seasons loop SEASON_LOOPS times (20s each).
-  const yearFraction = (lifeProgress * SEASON_LOOPS) % 1
+  // Age finishes in LIFE_DURATION; seasons follow SEASON_SEQUENCE (18s each).
+  const yearFraction = yearFractionAtLife(lifeProgress)
   const visual = seasonVisuals(
     yearFraction,
     lifeProgress,
@@ -697,7 +697,7 @@ async function adoptSeed(seed) {
   ambience.setPaused(false)
   syncMuteBtn()
 
-  const boot = seasonVisuals(0, 0, seed.seed ?? 1, !!seed.evergreen)
+  const boot = seasonVisuals(yearFractionAtLife(0), 0, seed.seed ?? 1, !!seed.evergreen)
   const alpine = seedIsAlpine(seed)
   seed.alpine = alpine
   // Highland trees get ridged mountain ground; others keep the gentle yard.

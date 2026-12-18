@@ -3,15 +3,37 @@ import { studioForDayPhase } from './studioLighting.js'
 
 export const SEASON_NAMES = ['春', '夏', '秋', '冬']
 
-/** Full life at speed 1, in real seconds. Age / size run on this clock. */
-export const LIFE_DURATION = 160
+/** Wall-clock seconds per season card (夏 / 秋 / 冬 / …). */
+export const SEASON_SECONDS = 18
 
 /**
- * Two spring→winter loops across one life.
- * 160s ÷ 8 seasons → 20s each; winters appear twice (good for Christmas).
- * Year digits and tree size still race on the same life progress.
+ * Life season cards: start mid-year, end after the second autumn
+ * (no trailing winter). Indices: 0春 1夏 2秋 3冬.
  */
-export const SEASON_LOOPS = 2
+export const SEASON_SEQUENCE = [1, 2, 3, 0, 1, 2]
+
+/** Full life at speed 1 — age / size race on this clock. */
+export const LIFE_DURATION = SEASON_SECONDS * SEASON_SEQUENCE.length
+
+/**
+ * @deprecated Kept for older call sites; prefer SEASON_SEQUENCE.length / 4.
+ * Approximate year-loops covered by the life timeline.
+ */
+export const SEASON_LOOPS = SEASON_SEQUENCE.length / 4
+
+/**
+ * Map life progress (0→1) onto a visual yearFraction for seasonVisuals.
+ * 0 = start of summer; end of life lands in late autumn (no final winter).
+ */
+export function yearFractionAtLife(lifeProgress) {
+  const segments = SEASON_SEQUENCE.length
+  const p = Math.max(0, Math.min(1, lifeProgress))
+  const pos = Math.min(p * segments, segments - 1e-6)
+  const seg = Math.floor(pos)
+  const local = pos - seg
+  const season = SEASON_SEQUENCE[seg] ?? 2
+  return (season + local) / 4
+}
 
 /** Discrete canopy buckets — rebuild only when the bucket changes. */
 export const CANOPY_STEPS = 5

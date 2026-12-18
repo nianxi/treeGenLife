@@ -94,7 +94,7 @@ const SEASON_POOLS = [
   ['Winterberry', 'Common Heather', 'Cushion Moss', 'Haircap Moss', 'Turkey Tail', 'Bearberry'],
 ]
 
-/** Real seconds for one understory life at speed 1 (main tree is ~160s). */
+/** Real seconds for one understory life at speed 1 (main tree is ~108s). */
 const LIFE_SECONDS = 9
 
 /** Season → [min, max] living props around the tree. */
