@@ -252,7 +252,8 @@ h1 {
 
 .import-btn,
 .ghost,
-.hud-controls .icon-btn {
+.hud-controls .icon-btn,
+.name-actions .icon-btn {
   appearance: none;
   border: 0;
   border-radius: 999px;
@@ -372,7 +373,8 @@ h1 {
   border: 1px solid rgba(30, 58, 47, 0.12);
 }
 
-.hud-controls .icon-btn {
+.hud-controls .icon-btn,
+.name-actions .icon-btn {
   width: 42px;
   height: 42px;
   padding: 0;
@@ -382,7 +384,8 @@ h1 {
   transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
-.hud-controls .icon-btn .icon {
+.hud-controls .icon-btn .icon,
+.name-actions .icon-btn .icon {
   width: 20px;
   height: 20px;
   display: none;
@@ -393,7 +396,9 @@ h1 {
 .hud-controls .icon-btn[data-mode='play'] .icon-play,
 .hud-controls .icon-btn[data-mode='replay'] .icon-replay,
 .hud-controls .icon-btn .icon-back,
-.hud-controls .icon-btn .icon-help {
+.hud-controls .icon-btn .icon-help,
+.name-actions .icon-btn .icon-back,
+.name-actions .icon-btn .icon-help {
   display: block;
 }
 
@@ -780,12 +785,22 @@ h1 {
   padding: 22px;
 }
 
-.tree-name-tag {
+.name-stack {
   position: absolute;
   top: 22px;
   left: 22px;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
   max-width: min(380px, calc(100% - 44px));
+  pointer-events: none;
+}
+
+.tree-name-tag {
+  width: max-content;
+  max-width: 100%;
   padding: 12px 16px 13px;
   border-radius: 12px;
   background:
@@ -798,6 +813,20 @@ h1 {
   backdrop-filter: blur(14px) saturate(1.15);
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
   pointer-events: none;
+}
+
+.name-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.name-actions .icon-btn.ghost:hover,
+.name-actions .icon-btn.ghost:focus-visible {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--moss);
+  border-color: rgba(30, 58, 47, 0.28);
 }
 
 .tree-name-zh {
@@ -976,6 +1005,12 @@ h1 {
 @media (max-width: 820px) {
   .seed-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .name-stack {
+    top: 14px;
+    left: 14px;
+    max-width: calc(100% - 28px);
   }
 
   .hud-dock {

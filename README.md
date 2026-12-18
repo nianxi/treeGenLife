@@ -2,7 +2,8 @@
 
 基于上游仓库 [SamG-Coder/ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree) 的互动扩展：在浏览器里**领养一颗种子，观看它从萌芽到衰老的一生**——四季更替、天气氛围、伴生植物与水岸浮岛场景，亦可导入自定义植物配方继续观看。
 
-**在线预览：** https://nianxi.github.io/treeGenLife/
+[![在线预览](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E9%A2%84%E8%A7%88-nianxi.github.io-2F6F4E?style=for-the-badge)](https://nianxi.github.io/treeGenLife/)
+[![下载 TreeLife.html](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-TreeLife.html-1F6FEB?style=for-the-badge)](https://github.com/nianxi/treeGenLife/releases/latest/download/TreeLife.html)
 
 ## 功能
 
@@ -13,17 +14,7 @@
 
 ## 离线单文件
 
-[Release](https://github.com/nianxi/treeGenLife/releases) 中提供打包好的 `TreeLife.html`，用浏览器直接打开即可。
-
-### 当前构建
-
-| 文件 | 大小 | SHA256 |
-| --- | ---: | --- |
-| `TreeLife.html` | ~10.6 MB | `66A212EEBF2DBFAEC04BF2D69D96E14DFB22F381150DCDAFFCD4774BAAF88AAE` |
-
-```powershell
-Get-FileHash .\TreeLife.html -Algorithm SHA256
-```
+点击上方 **下载 TreeLife.html**，用浏览器直接打开即可，无需本地起服务。也可在 [Releases](https://github.com/nianxi/treeGenLife/releases) 中获取。
 
 ## 本地开发
 
