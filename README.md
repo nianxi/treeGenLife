@@ -7,7 +7,9 @@
 
 ## 效果预览
 
-![TreeLife 效果预览](docs/demo.gif)
+<p align="center">
+  <img src="docs/demo.gif" alt="TreeLife 效果预览" height="400" />
+</p>
 
 ## 功能
 
