@@ -1,6 +1,6 @@
 /**
  * Procedural seasonal / weather ambience (Web Audio).
- * Spring day birds · summer night frogs · autumn leaf fall · winter night wolf
+ * Spring day birds · summer day cicadas · autumn night frogs / leaf fall · winter night wolf
  * Soft rain bed (no harsh white sizzle).
  */
 
@@ -90,7 +90,7 @@ function makeBirdBuffer(ctx) {
   return buffer
 }
 
-/** Summer frog croak — low pulse with wet formant. */
+/** Autumn night frog croak — low pulse with wet formant. */
 function makeFrogBuffer(ctx) {
   const rate = ctx.sampleRate
   const dur = 0.28 + Math.random() * 0.18
@@ -107,6 +107,29 @@ function makeFrogBuffer(ctx) {
     const buzz = Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 2.2 * t)
     const croak = Math.tanh(buzz * (2.2 + 1.5 * Math.sin(2 * Math.PI * 18 * t)))
     data[i] = croak * env * 0.32
+  }
+  return buffer
+}
+
+/** Summer day cicada — high buzz with rapid pulse envelope. */
+function makeCicadaBuffer(ctx) {
+  const rate = ctx.sampleRate
+  const dur = 0.55 + Math.random() * 0.45
+  const n = Math.floor(rate * dur)
+  const buffer = ctx.createBuffer(1, n, rate)
+  const data = buffer.getChannelData(0)
+  const carrier = 3200 + Math.random() * 1400
+  const pulse = 42 + Math.random() * 28
+  for (let i = 0; i < n; i++) {
+    const t = i / rate
+    const u = t / dur
+    const env = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** 0.7
+    const trem = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(2 * Math.PI * pulse * t))
+    const buzz =
+      Math.sin(2 * Math.PI * carrier * t) * 0.55 +
+      Math.sin(2 * Math.PI * carrier * 1.01 * t) * 0.28 +
+      (Math.random() * 2 - 1) * 0.08
+    data[i] = buzz * trem * env * 0.22
   }
   return buffer
 }
@@ -185,10 +208,12 @@ export function createAmbience() {
   let thunderBuf = null
   let birdPool = []
   let frogPool = []
+  let cicadaPool = []
   let leafPool = []
   let wolfPool = []
   let birdTimer = 0
   let frogTimer = 0
+  let cicadaTimer = 0
   let leafTimer = 0
   let wolfTimer = 0
   let nextThunder = 4
@@ -271,6 +296,7 @@ export function createAmbience() {
     // Prebuild motif pools once — avoid allocating a new buffer every chirp.
     birdPool = Array.from({ length: 6 }, () => makeBirdBuffer(ctx))
     frogPool = Array.from({ length: 5 }, () => makeFrogBuffer(ctx))
+    cicadaPool = Array.from({ length: 5 }, () => makeCicadaBuffer(ctx))
     leafPool = Array.from({ length: 6 }, () => makeLeafBuffer(ctx))
     wolfPool = Array.from({ length: 3 }, () => makeWolfBuffer(ctx))
 
@@ -352,12 +378,25 @@ export function createAmbience() {
 
   function playFrog() {
     if (!ctx || !master || muted || paused) return
-    if ((mix.seasonIndex | 0) !== 1 || (mix.night ?? 0) < 0.35) return
-    if ((mix.storm ?? 0) > 0.55) return
+    // Autumn nights by the pond — not summer.
+    if ((mix.seasonIndex | 0) !== 2 || (mix.night ?? 0) < 0.35) return
+    if ((mix.storm ?? 0) > 0.55 || (mix.rain ?? 0) > 0.7) return
     oneshot(pick(frogPool), {
       gain: 0.14 + Math.random() * 0.1,
       filterType: 'lowpass',
       freq: 900 + Math.random() * 400,
+    })
+  }
+
+  function playCicada() {
+    if (!ctx || !master || muted || paused) return
+    // Hot summer daytime — skip when raining / storming / night.
+    if ((mix.seasonIndex | 0) !== 1 || (mix.night ?? 0) > 0.28) return
+    if ((mix.rain ?? 0) > 0.2 || (mix.storm ?? 0) > 0.15) return
+    oneshot(pick(cicadaPool), {
+      gain: 0.09 + Math.random() * 0.07,
+      filterType: 'bandpass',
+      freq: 3800 + Math.random() * 900,
     })
   }
 
@@ -442,8 +481,14 @@ export function createAmbience() {
 
     frogTimer -= dt
     if (frogTimer <= 0) {
-      if (si === 1 && night > 0.35) playFrog()
-      frogTimer = 1.2 + Math.random() * 2.8
+      if (si === 2 && night > 0.35) playFrog()
+      frogTimer = 1.4 + Math.random() * 3.2
+    }
+
+    cicadaTimer -= dt
+    if (cicadaTimer <= 0) {
+      if (si === 1 && night < 0.28) playCicada()
+      cicadaTimer = 0.85 + Math.random() * 1.6
     }
 
     leafTimer -= dt
@@ -506,6 +551,7 @@ export function createAmbience() {
     weather = null
     birdPool = []
     frogPool = []
+    cicadaPool = []
     leafPool = []
     wolfPool = []
     thunderBuf = null

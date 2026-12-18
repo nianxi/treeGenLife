@@ -242,13 +242,13 @@ function pickWeather(seasonIndex, seed = 1) {
     const fall = 0.72 + roll * 0.22
     return wx({ id: 'snow', label: '落雪', snow: fall, mist: 0.22 + roll * 0.12 })
   }
-  // 春 — keep air cool/green; avoid stacking heavy mist+rain (that reads as dead ash).
+  // 春 — cool/green air + fluorescent midges; avoid heavy mist+rain (reads as dead ash).
   if (seasonIndex === 0) {
-    if (roll < 0.22) return wx({ id: 'insects', label: '春虫', insects: 0.75, mist: 0.1, moss: 0.28 })
-    if (roll < 0.4) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16, moss: 0.18 })
-    if (roll < 0.52) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.55, rain: 0.06 })
-    if (roll < 0.64) return wx({ id: 'mist', label: '薄雾', mist: 0.4, moss: 0.2 })
-    return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.12, insects: 0.15 })
+    if (roll < 0.34) return wx({ id: 'insects', label: '春虫', insects: 0.88, mist: 0.1, moss: 0.28 })
+    if (roll < 0.5) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16, moss: 0.18 })
+    if (roll < 0.62) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.55, rain: 0.06 })
+    if (roll < 0.74) return wx({ id: 'mist', label: '薄雾', mist: 0.4, moss: 0.2 })
+    return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.12, insects: 0.42 })
   }
   // 夏 — Storm damage (暴风雨) + Rain / Mist / heat
   if (seasonIndex === 1) {
@@ -347,7 +347,10 @@ function applyWeatherToVisual(visual, weather, night = 0) {
     visual.skyTurbidity = Math.min(2.4, visual.skyTurbidity + d * 0.35)
     visual.wind += 0.15 * d
     visual.snowCover = Math.min(visual.snowCover, 0.05)
-    visual.leafFall = Math.max(visual.leafFall ?? 0, d * 0.35)
+    // Autumn-only litter — summer drought must not spawn falling leaves.
+    if ((visual.seasonIndex ?? -1) === 2) {
+      visual.leafFall = Math.max(visual.leafFall ?? 0, d * 0.35)
+    }
   }
   // Studio Damage: Insects — slight haze, lively air (particles carry the look).
   if ((weather.insects ?? 0) > 0.3) {
@@ -458,18 +461,17 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
   const canopy = canopyCover(t, evergreen, lifeProgress)
   const canopyStep = quantizeCanopy(canopy)
 
-  // Litter peaks while the crown is actively thinning — not after it is bare.
+  // Litter only in autumn / early winter — summer storm must not shed orange leaves.
   let leafFall = 0
   if (!evergreen && lifeProgress < 0.88) {
     if (seasonIndex === 2) {
       leafFall = Math.min(1, Math.pow(local, 0.65) * (0.35 + (1 - canopy) * 0.75) + litter * 0.2)
+      if (weather.storm > 0.4) leafFall = Math.max(leafFall, 0.35 + weather.storm * 0.4)
+      if (weather.drought > 0.5) leafFall = Math.max(leafFall, weather.drought * 0.4)
     } else if (seasonIndex === 3 && canopy > 0.04) {
       leafFall = Math.min(0.55, canopy * 0.55 * (1 - local * 0.7))
     }
   }
-  // Studio Storm damage strips windward foliage; drought sheds early.
-  if (weather.storm > 0.4 && !evergreen) leafFall = Math.max(leafFall, 0.35 + weather.storm * 0.4)
-  if (weather.drought > 0.5 && !evergreen) leafFall = Math.max(leafFall, weather.drought * 0.4)
 
   // Winter: flakes first, then the blanket — cover eases up with season-local time.
   if (seasonIndex === 3) {
@@ -499,7 +501,7 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
     night: day.night,
     canopy,
     canopyStep,
-    leafFall,
+    leafFall: seasonIndex === 1 ? 0 : leafFall,
   }
 
   const studio = day.studio
@@ -542,8 +544,12 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
     visual.hemiIntensity *= 1 - frailty * 0.12
     visual.autumn = Math.min(1, (visual.autumn || 0) + frailty * 0.5)
     visual.exposure *= 1 - frailty * 0.08
-    visual.leafFall = Math.min(1, (visual.leafFall || 0) + frailty * 0.35)
+    if (seasonIndex !== 1) {
+      visual.leafFall = Math.min(1, (visual.leafFall || 0) + frailty * 0.35)
+    }
   }
+  // Hard rule: summer never shows falling-leaf litter.
+  if (seasonIndex === 1) visual.leafFall = 0
 
   // Autumn colour ramps with shedding; fades once the crown is nearly empty.
   if (seasonIndex === 2 && lifeProgress < 0.88) {
