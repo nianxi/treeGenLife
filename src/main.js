@@ -271,6 +271,9 @@ function syncAmbience(visual) {
     seasonCard: visual.seasonCard ?? 0,
     firstAutumn: !!visual.firstAutumn,
     secondAutumn: !!visual.secondAutumn,
+    // Hard winter gate: only the winter life-card (sequence index 2).
+    winter: (visual.seasonIndex ?? -1) === 3 && (visual.seasonCard ?? -1) === 2,
+    dayLabel: visual.dayLabel || '',
     night: visual.night ?? 0,
     rain: Math.max(w.rain ?? 0, (w.storm ?? 0) * 0.85),
     snow: w.snow ?? 0,

@@ -157,7 +157,7 @@ function makeLeafBuffer(ctx) {
 /** Distant winter wolf — low, breathy howl (not a clean synth siren). */
 function makeWolfBuffer(ctx) {
   const rate = ctx.sampleRate
-  const dur = 3.4 + Math.random() * 1.5
+  const dur = 2.6 + Math.random() * 1.0
   const n = Math.floor(rate * dur)
   const buffer = ctx.createBuffer(1, n, rate)
   const data = buffer.getChannelData(0)
@@ -243,7 +243,9 @@ export function createAmbience() {
 
   const mix = {
     seasonIndex: 1,
+    seasonCard: 0,
     night: 0,
+    dayLabel: '',
     rain: 0,
     snow: 0,
     wind: 0.3,
@@ -253,6 +255,7 @@ export function createAmbience() {
     leafFall: 0,
     firstAutumn: false,
     secondAutumn: false,
+    winter: false,
   }
 
   function stopShot(shot) {
@@ -276,7 +279,7 @@ export function createAmbience() {
     for (const shot of [...liveShots]) stopShot(shot)
   }
 
-  function oneshot(buffer, { gain = 0.2, filterType = 'lowpass', freq = 2000, when = 0 } = {}) {
+  function oneshot(buffer, { gain = 0.2, filterType = 'lowpass', freq = 2000, when = 0, kind = '' } = {}) {
     if (!ctx || !master || paused || muted) return
     const src = ctx.createBufferSource()
     src.buffer = buffer
@@ -288,12 +291,18 @@ export function createAmbience() {
     src.connect(filter)
     filter.connect(g)
     g.connect(master)
-    const shot = { src, filter, gain: g }
+    const shot = { src, filter, gain: g, kind }
     liveShots.add(shot)
     src.onended = () => stopShot(shot)
     const t = ctx.currentTime + when
     src.start(t)
     src.stop(t + buffer.duration + 0.05)
+  }
+
+  function stopShotsOfKind(kind) {
+    for (const shot of [...liveShots]) {
+      if (shot.kind === kind) stopShot(shot)
+    }
   }
 
   function pick(pool) {
@@ -432,13 +441,18 @@ export function createAmbience() {
 
   function playWolf() {
     if (!ctx || !master || muted || paused) return
-    if ((mix.seasonIndex | 0) !== 3 || (mix.night ?? 0) < 0.4) return
-    // Only ~30% of winter-night chances actually howl.
-    if (Math.random() > 0.3) return
+    // Winter life-card nights only — never spill into spring dawn.
+    if (!mix.winter) return
+    if ((mix.seasonIndex | 0) !== 3) return
+    if ((mix.seasonCard | 0) !== 2) return
+    if (mix.dayLabel !== '夜晚' || (mix.night ?? 0) < 0.5) return
+    // ~40% of winter-night chances actually howl.
+    if (Math.random() > 0.4) return
     oneshot(pick(wolfPool), {
       gain: 0.09 + Math.random() * 0.06,
       filterType: 'lowpass',
       freq: 620 + Math.random() * 280,
+      kind: 'wolf',
     })
   }
 
@@ -461,7 +475,10 @@ export function createAmbience() {
   }
 
   function setMix(next = {}) {
+    const wasWinter = !!mix.winter
     Object.assign(mix, next)
+    // Cut lingering howls the moment we leave winter (e.g. into spring 清晨).
+    if (wasWinter && !mix.winter) stopShotsOfKind('wolf')
     if (!unlocked || paused) return
     ensureGraph()
     if (ctx?.state === 'suspended') ctx.resume()
@@ -521,9 +538,8 @@ export function createAmbience() {
 
     wolfTimer -= dt
     if (wolfTimer <= 0) {
-      if (si === 3 && night > 0.4) playWolf()
-      // Sparse checks — with the 30% roll, howls stay rare.
-      wolfTimer = 14 + Math.random() * 20
+      if (mix.winter && si === 3 && night > 0.5 && mix.dayLabel === '夜晚') playWolf()
+      wolfTimer = 12 + Math.random() * 18
     }
 
     nextThunder -= dt
