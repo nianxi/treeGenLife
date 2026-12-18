@@ -332,35 +332,32 @@ export function createAmbience() {
 
   function applyMix(fade = 0.5) {
     if (!ctx || !beds || muted || paused) return
-    const night = mix.night ?? 0
-    const day = Math.max(0, 1 - night * 1.05)
-    const si = mix.seasonIndex | 0
     const rain = mix.rain ?? 0
     const snow = mix.snow ?? 0
     const storm = mix.storm ?? 0
-    const wind = mix.wind ?? 0.3
     const mist = mix.mist ?? 0
 
-    setGain(beds.spring.gain, si === 0 ? 0.09 * day : 0, fade)
-    // Summer is carried by cicadas — no constant brown whoosh under clear skies.
+    // No looping seasonal noise beds — those brown/pink loops were the
+    // constant 呼呼 under summer / autumn / winter. Seasons are carried by
+    // motif oneshots (birds / cicadas / frogs / wolf) instead.
+    setGain(beds.spring.gain, 0, fade)
     setGain(beds.summer.gain, 0, fade)
-    setGain(beds.autumn.gain, si === 2 ? 0.08 : 0, fade)
-    setGain(beds.winter.gain, si === 3 ? 0.09 : 0, fade)
+    setGain(beds.autumn.gain, 0, fade)
+    setGain(beds.winter.gain, 0, fade)
 
-    // Soft rain mix — quieter highs, more body.
+    // Weather beds only when that weather is actually active.
     setGain(weather.rain.gain, rain * 0.18 + storm * 0.1, fade)
     setGain(weather.rainSoft.gain, rain * 0.14 + storm * 0.06, fade)
-    setGain(weather.snow.gain, snow * 0.11, fade)
-    // Wind whoosh only with real weather motion — not a dry-summer bed.
-    const windy =
-      storm * 0.1 +
-      (rain > 0.3 ? (rain - 0.3) * 0.08 : 0) +
-      (si === 2 ? Math.max(0, wind - 0.55) * 0.12 : 0) +
-      (si === 3 ? Math.max(0, wind - 0.45) * 0.08 : 0)
-    setGain(weather.wind.gain, Math.min(0.16, windy), fade)
+    // Soft snowfall hush — keep quieter than the old always-on winter whoosh.
+    setGain(weather.snow.gain, snow > 0.2 ? snow * 0.05 : 0, fade)
+    // Wind only with storm / heavy rain — never from the seasonal wind scalar.
+    setGain(
+      weather.wind.gain,
+      Math.min(0.14, storm * 0.1 + (rain > 0.45 ? (rain - 0.45) * 0.1 : 0)),
+      fade,
+    )
     setGain(weather.storm.gain, storm * 0.16, fade)
-    setGain(weather.mist.gain, mist > 0.25 ? mist * 0.04 : 0, fade)
-    // Autumn: no leaf rustle bed — frogs carry the night instead.
+    setGain(weather.mist.gain, mist > 0.35 ? mist * 0.03 : 0, fade)
     setGain(weather.leaves.gain, 0, fade)
 
     weather.rain.filter.frequency.setTargetAtTime(1600 + rain * 500, ctx.currentTime, 0.2)
