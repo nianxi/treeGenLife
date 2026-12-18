@@ -7,8 +7,6 @@
 
 ## 效果预览
 
-https://github.com/nianxi/treeGenLife/raw/main/docs/demo.mp4
-
 ![TreeLife 效果预览](docs/demo.mp4)
 
 ## 功能
