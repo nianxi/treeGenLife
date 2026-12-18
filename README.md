@@ -7,7 +7,7 @@
 
 ## 效果预览
 
-![TreeLife 效果预览](docs/demo.mp4)
+![TreeLife 效果预览](docs/demo.gif)
 
 ## 功能
 
