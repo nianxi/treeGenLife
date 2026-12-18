@@ -154,31 +154,49 @@ function makeLeafBuffer(ctx) {
   return buffer
 }
 
-/** Long winter wolf howl — rising then falling gliss. */
+/** Distant winter wolf — low, breathy howl (not a clean synth siren). */
 function makeWolfBuffer(ctx) {
   const rate = ctx.sampleRate
-  const dur = 2.4 + Math.random() * 1.2
+  const dur = 3.4 + Math.random() * 1.5
   const n = Math.floor(rate * dur)
   const buffer = ctx.createBuffer(1, n, rate)
   const data = buffer.getChannelData(0)
-  const fStart = 280 + Math.random() * 60
-  const fPeak = 520 + Math.random() * 120
-  const fEnd = 220 + Math.random() * 50
+  const fStart = 150 + Math.random() * 35
+  const fPeak = 255 + Math.random() * 55
+  const fEnd = 125 + Math.random() * 30
   let phase = 0
+  let breath = 0
   for (let i = 0; i < n; i++) {
     const t = i / rate
     const u = t / dur
     let f
-    if (u < 0.35) f = fStart + (fPeak - fStart) * (u / 0.35)
-    else f = fPeak + (fEnd - fPeak) * ((u - 0.35) / 0.65)
-    f *= 1 + 0.02 * Math.sin(2 * Math.PI * 5.5 * t)
+    if (u < 0.26) {
+      const a = u / 0.26
+      f = fStart + (fPeak - fStart) * (a * a * (3 - 2 * a))
+    } else {
+      const a = (u - 0.26) / 0.74
+      f = fPeak + (fEnd - fPeak) * Math.pow(a, 0.82)
+    }
+    // Slow, uneven vibrato — animal throat, not an LFO.
+    const vibRate = 3.6 + 0.9 * Math.sin(t * 0.7)
+    f *= 1 + 0.011 * Math.sin(2 * Math.PI * vibRate * t)
     phase += (2 * Math.PI * f) / rate
-    const env =
-      Math.min(1, u * 4) *
-      Math.min(1, (1 - u) * 2.2) *
-      (0.75 + 0.25 * Math.sin(2 * Math.PI * 2.2 * t))
-    const tone = Math.sin(phase) + 0.22 * Math.sin(phase * 1.98) + 0.08 * Math.sin(phase * 3.01)
-    data[i] = Math.tanh(tone * 1.1) * env * 0.38
+
+    const white = Math.random() * 2 - 1
+    breath = 0.975 * breath + 0.025 * white
+
+    const fund = Math.sin(phase)
+    const sub = Math.sin(phase * 0.5)
+    const form1 = Math.sin(phase * 2.03)
+    const form2 = Math.sin(phase * 3.05)
+    const air = breath * (0.2 + 0.18 * Math.abs(fund))
+    const tone = fund * 0.48 + sub * 0.38 + form1 * 0.16 + form2 * 0.06 + air
+
+    const attack = Math.min(1, u * 2.8)
+    const release = Math.pow(Math.max(0, 1 - u), 1.45)
+    const swell = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** 0.85
+    const env = attack * release * (0.35 + 0.65 * swell)
+    data[i] = Math.tanh(tone * 0.85) * env * 0.26
   }
   return buffer
 }
@@ -415,10 +433,12 @@ export function createAmbience() {
   function playWolf() {
     if (!ctx || !master || muted || paused) return
     if ((mix.seasonIndex | 0) !== 3 || (mix.night ?? 0) < 0.4) return
+    // Only ~30% of winter-night chances actually howl.
+    if (Math.random() > 0.3) return
     oneshot(pick(wolfPool), {
-      gain: 0.16 + Math.random() * 0.1,
+      gain: 0.09 + Math.random() * 0.06,
       filterType: 'lowpass',
-      freq: 1400,
+      freq: 620 + Math.random() * 280,
     })
   }
 
@@ -502,7 +522,8 @@ export function createAmbience() {
     wolfTimer -= dt
     if (wolfTimer <= 0) {
       if (si === 3 && night > 0.4) playWolf()
-      wolfTimer = 10 + Math.random() * 16
+      // Sparse checks — with the 30% roll, howls stay rare.
+      wolfTimer = 14 + Math.random() * 20
     }
 
     nextThunder -= dt

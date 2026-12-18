@@ -167,8 +167,9 @@ export function createStudioEffects() {
     if (spring) {
       uniforms.fxSeason.value.set(0.55, 0, 0, 0)
       uniforms.fxHarm.value.set(0, 0, 0, 0)
-      // Moss only when spring weather rolled the ~30% 苔湿 pick.
-      const mossAmt = w.moss ?? 0
+      // Moss only on the ~30% 苔湿 pick — never at night.
+      const night = visual?.night ?? 0
+      const mossAmt = night > 0.28 ? 0 : (w.moss ?? 0)
       if (mossAmt > 0.25) {
         uniforms.fxAir.value.set(0, 0, 0, Math.min(1, 0.66 + mossAmt * 0.4))
       } else {

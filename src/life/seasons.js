@@ -536,6 +536,10 @@ export function seasonVisuals(
   if (firstSummer) {
     weather = applyFirstSummerAfternoonStorm(weather, day.phase, seed)
   }
+  // Spring Moss is a daytime film only — never keep it through night.
+  if (seasonIndex === 0 && day.night > 0.28 && (weather.moss ?? 0) > 0) {
+    weather = { ...weather, moss: 0 }
+  }
   const canopy = canopyCover(t, evergreen, lifeProgress)
   const canopyStep = quantizeCanopy(canopy)
 
