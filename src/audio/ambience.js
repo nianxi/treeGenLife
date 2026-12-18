@@ -338,7 +338,6 @@ export function createAmbience() {
     const storm = mix.storm ?? 0
     const wind = mix.wind ?? 0.3
     const mist = mix.mist ?? 0
-    const leafFall = mix.leafFall ?? 0
 
     setGain(beds.spring.gain, si === 0 ? 0.09 * day : 0, fade)
     setGain(beds.summer.gain, si === 1 ? 0.1 * (0.55 + day * 0.45) : 0, fade)
@@ -352,7 +351,8 @@ export function createAmbience() {
     setGain(weather.wind.gain, Math.min(0.18, wind * 0.12 + storm * 0.06 + (si === 2 ? 0.03 : 0)), fade)
     setGain(weather.storm.gain, storm * 0.16, fade)
     setGain(weather.mist.gain, mist * 0.06, fade)
-    setGain(weather.leaves.gain, si === 2 ? leafFall * 0.12 : 0, fade)
+    // Autumn: no leaf rustle bed — frogs carry the night instead.
+    setGain(weather.leaves.gain, 0, fade)
 
     weather.rain.filter.frequency.setTargetAtTime(1600 + rain * 500, ctx.currentTime, 0.2)
     weather.rainSoft.filter.frequency.setTargetAtTime(700 + rain * 250, ctx.currentTime, 0.2)
@@ -401,13 +401,8 @@ export function createAmbience() {
   }
 
   function playLeaf() {
-    if (!ctx || !master || muted || paused) return
-    if ((mix.seasonIndex | 0) !== 2 || (mix.leafFall ?? 0) < 0.12) return
-    oneshot(pick(leafPool), {
-      gain: 0.07 + Math.random() * 0.08 * (mix.leafFall ?? 0.3),
-      filterType: 'bandpass',
-      freq: 1400 + Math.random() * 1200,
-    })
+    // Leaf scrapes disabled — autumn nights use frogs instead.
+    return
   }
 
   function playWolf() {
@@ -493,18 +488,8 @@ export function createAmbience() {
 
     leafTimer -= dt
     if (leafTimer <= 0) {
-      if (si === 2 && (mix.leafFall ?? 0) > 0.12) {
-        playLeaf()
-        if ((mix.leafFall ?? 0) > 0.45 && Math.random() < 0.55) {
-          oneshot(pick(leafPool), {
-            gain: 0.05,
-            filterType: 'bandpass',
-            freq: 1800,
-            when: 0.05 + Math.random() * 0.12,
-          })
-        }
-      }
-      leafTimer = 0.35 + Math.random() * (1.4 - Math.min(0.9, (mix.leafFall ?? 0) * 0.8))
+      // No autumn leaf oneshots.
+      leafTimer = 2.5
     }
 
     wolfTimer -= dt

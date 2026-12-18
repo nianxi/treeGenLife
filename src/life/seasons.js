@@ -259,7 +259,8 @@ function pickWeather(seasonIndex, seed = 1, { firstSummer = false } = {}) {
     if (roll < 0.72) return wx({ id: 'mist', label: '薄雾', mist: 0.4, moss: 0.45 })
     return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.55 })
   }
-  // 夏 — first pass: dry/hot for cicadas (no 暴风雨); second pass may storm.
+  // 夏 — first pass: dry mornings for cicadas (afternoon storm layered later);
+  // second pass may be stormy any time of day.
   if (seasonIndex === 1) {
     if (firstSummer) {
       if (roll < 0.42) return wx({ id: 'clear-hot', label: '烈日', mist: 0.04 })
@@ -419,6 +420,33 @@ function applyMistWindow(weather, dayPhase, dayLabel) {
   return next
 }
 
+/**
+ * First summer: keep mornings clear for cicadas, then open a storm window
+ * through 下午 (and early dusk) so 暴雨 can roll in after noon.
+ */
+function applyFirstSummerAfternoonStorm(weather, dayPhase, seed = 1) {
+  const p = ((dayPhase % 1) + 1) % 1
+  // Soft ramp: late 正午 → 下午 peak → fade into 黄昏.
+  let gate = 0
+  if (p >= 0.34 && p < 0.4) gate = smoothstep((p - 0.34) / 0.06)
+  else if (p >= 0.4 && p < 0.52) gate = 1
+  else if (p >= 0.52 && p < 0.62) gate = 1 - smoothstep((p - 0.52) / 0.1)
+  if (gate < 0.04) return weather
+
+  // Most first-summer days get an afternoon storm; a few stay dry.
+  const roll = ((Math.imul((seed | 0) ^ 0x51a3, 2654435761) >>> 0) % 1000) / 1000
+  if (roll > 0.78) return weather
+
+  return {
+    ...weather,
+    id: 'storm',
+    label: '午后暴雨',
+    rain: Math.max(weather.rain ?? 0, 0.88 * gate),
+    mist: Math.max(weather.mist ?? 0, 0.42 * gate),
+    storm: Math.max(weather.storm ?? 0, 0.9 * gate),
+  }
+}
+
 function dayCycle(localInSeason) {
   const p = ((localInSeason % 1) + 1) % 1
   const { studio, night, label } = studioForDayPhase(p)
@@ -476,11 +504,14 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
   const { frost, litter } = seasonWeather(dayOfYear)
   const frailty = Math.max(0, (lifeProgress - 0.72) / 0.28)
   const day = dayCycle(local)
-  const weather = applyMistWindow(
-    pickWeather(seasonIndex, seed, { firstSummer, secondSummer }),
+  let weather = applyMistWindow(
+    pickWeather(seasonIndex, seed, { firstSummer }),
     day.phase,
     day.label,
   )
+  if (firstSummer) {
+    weather = applyFirstSummerAfternoonStorm(weather, day.phase, seed)
+  }
   const canopy = canopyCover(t, evergreen, lifeProgress)
   const canopyStep = quantizeCanopy(canopy)
 
