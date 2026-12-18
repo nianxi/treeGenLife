@@ -281,7 +281,6 @@ function syncAmbience(visual) {
     storm: w.storm ?? 0,
     insects: w.insects ?? 0,
     mist: w.mist ?? 0,
-    leafFall: visual.leafFall ?? 0,
   })
 }
 const recipeFile = document.getElementById('recipe-file')

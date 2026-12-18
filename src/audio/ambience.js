@@ -1,6 +1,6 @@
 /**
  * Procedural seasonal / weather ambience (Web Audio).
- * Spring day birds · summer day cicadas · autumn night frogs / leaf fall · winter night wolf
+ * Spring day birds · summer day cicadas · autumn night frogs · winter night wolf
  * Soft rain bed (no harsh white sizzle).
  */
 
@@ -134,26 +134,6 @@ function makeCicadaBuffer(ctx) {
   return buffer
 }
 
-/** Dry leaf scrape / tumble. */
-function makeLeafBuffer(ctx) {
-  const rate = ctx.sampleRate
-  const dur = 0.18 + Math.random() * 0.25
-  const n = Math.floor(rate * dur)
-  const buffer = ctx.createBuffer(1, n, rate)
-  const data = buffer.getChannelData(0)
-  let brown = 0
-  for (let i = 0; i < n; i++) {
-    const t = i / rate
-    const u = t / dur
-    const white = Math.random() * 2 - 1
-    brown = (brown + 0.04 * white) / 1.04
-    const env = Math.exp(-u * 3.2) * (0.4 + 0.6 * Math.sin(Math.PI * u))
-    const scratch = white * (0.35 + 0.65 * Math.sin(t * 90 + u * 20))
-    data[i] = Math.max(-1, Math.min(1, (brown * 2.2 + scratch * 0.55) * env * 0.45))
-  }
-  return buffer
-}
-
 /** Distant winter wolf — low, breathy howl (not a clean synth siren). */
 function makeWolfBuffer(ctx) {
   const rate = ctx.sampleRate
@@ -227,12 +207,10 @@ export function createAmbience() {
   let birdPool = []
   let frogPool = []
   let cicadaPool = []
-  let leafPool = []
   let wolfPool = []
   let birdTimer = 0
   let frogTimer = 0
   let cicadaTimer = 0
-  let leafTimer = 0
   let wolfTimer = 0
   let nextThunder = 4
   let unlocked = false
@@ -252,7 +230,6 @@ export function createAmbience() {
     storm: 0,
     insects: 0,
     mist: 0,
-    leafFall: 0,
     firstAutumn: false,
     secondAutumn: false,
     winter: false,
@@ -326,7 +303,6 @@ export function createAmbience() {
     birdPool = Array.from({ length: 6 }, () => makeBirdBuffer(ctx))
     frogPool = Array.from({ length: 5 }, () => makeFrogBuffer(ctx))
     cicadaPool = Array.from({ length: 5 }, () => makeCicadaBuffer(ctx))
-    leafPool = Array.from({ length: 6 }, () => makeLeafBuffer(ctx))
     wolfPool = Array.from({ length: 3 }, () => makeWolfBuffer(ctx))
 
     beds = {
@@ -344,7 +320,6 @@ export function createAmbience() {
       wind: layer(ctx, master, brown, { filterType: 'lowpass', freq: 320, q: 0.65 }),
       storm: layer(ctx, master, rainBuf, { filterType: 'lowpass', freq: 1100, q: 0.45 }),
       mist: layer(ctx, master, pink, { filterType: 'lowpass', freq: 450, q: 0.5 }),
-      leaves: layer(ctx, master, pink, { filterType: 'bandpass', freq: 1600, q: 1.1 }),
     }
   }
 
@@ -385,7 +360,6 @@ export function createAmbience() {
     )
     setGain(weather.storm.gain, storm * 0.16, fade)
     setGain(weather.mist.gain, mist > 0.35 ? mist * 0.03 : 0, fade)
-    setGain(weather.leaves.gain, 0, fade)
 
     weather.rain.filter.frequency.setTargetAtTime(1600 + rain * 500, ctx.currentTime, 0.2)
     weather.rainSoft.filter.frequency.setTargetAtTime(700 + rain * 250, ctx.currentTime, 0.2)
@@ -432,11 +406,6 @@ export function createAmbience() {
       filterType: 'bandpass',
       freq: 3800 + Math.random() * 900,
     })
-  }
-
-  function playLeaf() {
-    // Leaf scrapes disabled — autumn nights use frogs instead.
-    return
   }
 
   function playWolf() {
@@ -530,12 +499,6 @@ export function createAmbience() {
       cicadaTimer = 0.85 + Math.random() * 1.6
     }
 
-    leafTimer -= dt
-    if (leafTimer <= 0) {
-      // No autumn leaf oneshots.
-      leafTimer = 2.5
-    }
-
     wolfTimer -= dt
     if (wolfTimer <= 0) {
       if (mix.winter && si === 3 && night > 0.5 && mix.dayLabel === '夜晚') playWolf()
@@ -581,7 +544,6 @@ export function createAmbience() {
     birdPool = []
     frogPool = []
     cicadaPool = []
-    leafPool = []
     wolfPool = []
     thunderBuf = null
     unlocked = false
