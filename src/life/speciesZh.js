@@ -1,4 +1,4 @@
-/** Chinese display names for threejs-tree-gen tree species (693). */
+/** Chinese display names for threejs-tree-gen tree species (706). */
 export const SPECIES_ZH = {
   "English Oak": "英格兰橡树",
   "Silver Birch": "欧洲白桦",
@@ -693,6 +693,19 @@ export const SPECIES_ZH = {
   "Pagoda Dogwood": "灯台树",
   "Fuji Cherry": "富士樱",
   "Longstalk Holly": "长梗冬青",
+  "Mulberry 'Illinois Everbearing'": "伊利诺伊常结桑",
+  "Quince 'Vranja'": "弗拉尼亚榅桲",
+  "Shipova": "希波瓦梨花楸",
+  "Bohemian Whitebeam": "波希米亚花楸",
+  "Danube Whitebeam": "多瑙花楸",
+  "Midland Hawthorn": "中部山楂",
+  "Saw-Toothed Hawthorn": "锯齿山楂",
+  "Almond Willow": "三蕊柳",
+  "Basket Willow": "筐柳",
+  "Cornelian Cherry": "欧洲山茱萸",
+  "Black Elder": "西洋接骨木",
+  "Bog Pine": "钩松",
+  "Common Juniper": "欧洲刺柏",
 }
 
 export default SPECIES_ZH
