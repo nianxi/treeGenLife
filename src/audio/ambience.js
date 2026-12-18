@@ -342,17 +342,24 @@ export function createAmbience() {
     const mist = mix.mist ?? 0
 
     setGain(beds.spring.gain, si === 0 ? 0.09 * day : 0, fade)
-    setGain(beds.summer.gain, si === 1 ? 0.1 * (0.55 + day * 0.45) : 0, fade)
-    setGain(beds.autumn.gain, si === 2 ? 0.1 : 0, fade)
+    // Summer is carried by cicadas — no constant brown whoosh under clear skies.
+    setGain(beds.summer.gain, 0, fade)
+    setGain(beds.autumn.gain, si === 2 ? 0.08 : 0, fade)
     setGain(beds.winter.gain, si === 3 ? 0.09 : 0, fade)
 
     // Soft rain mix — quieter highs, more body.
     setGain(weather.rain.gain, rain * 0.18 + storm * 0.1, fade)
     setGain(weather.rainSoft.gain, rain * 0.14 + storm * 0.06, fade)
     setGain(weather.snow.gain, snow * 0.11, fade)
-    setGain(weather.wind.gain, Math.min(0.18, wind * 0.12 + storm * 0.06 + (si === 2 ? 0.03 : 0)), fade)
+    // Wind whoosh only with real weather motion — not a dry-summer bed.
+    const windy =
+      storm * 0.1 +
+      (rain > 0.3 ? (rain - 0.3) * 0.08 : 0) +
+      (si === 2 ? Math.max(0, wind - 0.55) * 0.12 : 0) +
+      (si === 3 ? Math.max(0, wind - 0.45) * 0.08 : 0)
+    setGain(weather.wind.gain, Math.min(0.16, windy), fade)
     setGain(weather.storm.gain, storm * 0.16, fade)
-    setGain(weather.mist.gain, mist * 0.06, fade)
+    setGain(weather.mist.gain, mist > 0.25 ? mist * 0.04 : 0, fade)
     // Autumn: no leaf rustle bed — frogs carry the night instead.
     setGain(weather.leaves.gain, 0, fade)
 

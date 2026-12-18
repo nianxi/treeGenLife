@@ -165,10 +165,15 @@ export function createStudioEffects() {
     const w = visual?.weather || {}
 
     if (spring) {
-      const moss = Math.min(1, 0.66 + (w.moss ?? 0) * 0.4)
       uniforms.fxSeason.value.set(0.55, 0, 0, 0)
-      uniforms.fxAir.value.set(0, 0, 0, moss)
       uniforms.fxHarm.value.set(0, 0, 0, 0)
+      // Moss only when spring weather rolled the ~30% 苔湿 pick.
+      const mossAmt = w.moss ?? 0
+      if (mossAmt > 0.25) {
+        uniforms.fxAir.value.set(0, 0, 0, Math.min(1, 0.66 + mossAmt * 0.4))
+      } else {
+        uniforms.fxAir.value.set(0, 0, 0, 0)
+      }
       return
     }
 

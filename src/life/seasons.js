@@ -256,12 +256,12 @@ function pickWeather(
     const fall = 0.72 + roll * 0.22
     return wx({ id: 'snow', label: '落雪', snow: fall, mist: 0.22 + roll * 0.12 })
   }
-  // 春 — Moss weather only (Studio Insects may run in the second summer).
+  // 春 — Studio Moss ~30%; otherwise shower / mist / clear without moss film.
   if (seasonIndex === 0) {
-    if (roll < 0.36) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.72, rain: 0.05 })
-    if (roll < 0.54) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16, moss: 0.4 })
-    if (roll < 0.72) return wx({ id: 'mist', label: '薄雾', mist: 0.4, moss: 0.45 })
-    return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.55 })
+    if (roll < 0.3) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.78, rain: 0.05 })
+    if (roll < 0.5) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16 })
+    if (roll < 0.72) return wx({ id: 'mist', label: '薄雾', mist: 0.4 })
+    return wx({ id: 'clear', label: '晴暖', mist: 0.06 })
   }
   // 夏 — first pass: dry mornings for cicadas (afternoon storm layered later);
   // second pass: storms, and Insects damage may appear.
