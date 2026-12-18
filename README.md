@@ -10,7 +10,7 @@
   <img src="docs/demo.gif" alt="TreeLife 效果预览" height="400" />
 </p>
 
-基于上游仓库 [SamG-Coder/ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree) 的互动扩展：在浏览器里**领养一颗种子，观看它从萌芽到衰老的一生**——四季更替、天气氛围、伴生植物与水岸浮岛场景，亦可导入自定义植物配方继续观看。
+基于上游仓库 [SamG-Coder/ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree) 的互动扩展：在浏览器里**领养一颗种子，观看它从萌芽到衰老的一生**。
 
 ## 功能
 
