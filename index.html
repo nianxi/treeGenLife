@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TreeLife · 一颗种子的一生</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="stage"></canvas>
+
+      <section id="gpu-fallback" class="overlay gpu-fallback hidden" role="alert" aria-live="assertive">
+        <div class="picker-panel gpu-fallback-panel">
+          <p class="eyebrow">TreeLife</p>
+          <h1>无法启动 3D 场景</h1>
+          <p class="lede" id="gpu-fallback-msg">
+            当前浏览器或设备没有可用的 WebGL / GPU 加速，雨雪等特效与树木渲染都需要它。
+          </p>
+          <ul class="gpu-fallback-tips">
+            <li>更新显卡驱动，或关闭「强制软件渲染」类选项</li>
+            <li>换用较新的 Chrome、Edge 或 Firefox</li>
+            <li>若在远程桌面 / 虚拟机中，请改用本机浏览器打开</li>
+          </ul>
+          <button type="button" id="gpu-retry" class="import-btn">重试</button>
+        </div>
+      </section>
+
+      <section id="picker" class="overlay" aria-labelledby="picker-title">
+        <div class="picker-panel">
+          <p class="eyebrow">TreeLife</p>
+          <div class="picker-title-row">
+            <h1 id="picker-title">领养种子</h1>
+            <div class="picker-actions">
+              <button
+                type="button"
+                id="btn-pick"
+                class="import-btn pick-btn"
+                data-tooltip="打开树木图鉴，翻页挑选一棵种下"
+                aria-label="领养：打开树木图鉴"
+                aria-haspopup="dialog"
+                aria-controls="catalog-modal"
+              >
+                领养
+              </button>
+              <button
+                type="button"
+                id="btn-random"
+                class="random-btn"
+                data-tooltip="从图鉴几百种树里随机一棵，看看它的一生"
+                aria-label="随机：从图鉴几百种树里随机一棵"
+              >
+                随机
+              </button>
+              <label
+                class="random-btn import-outline"
+                data-tooltip="导入保存的json文件，查看那棵树的一生"
+                aria-label="导入JSON：导入保存的json文件，查看那棵树的一生"
+              >
+                导入JSON
+                <input id="recipe-file" type="file" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          </div>
+          <p class="lede">
+            从种下到凋零，人生就像草木的四季。
+          </p>
+          <div id="seed-grid" class="seed-grid"></div>
+        </div>
+      </section>
+
+      <section id="hud" class="hud hidden" aria-live="polite">
+        <div class="tree-name-tag" id="tree-name-tag" aria-live="polite">
+          <span class="tree-name-zh" id="tree-name-zh"></span>
+          <span class="tree-name-en" id="tree-name-en"></span>
+        </div>
+        <div class="hud-dock">
+          <div class="hud-controls">
+            <button id="rehome" type="button" class="icon-btn ghost" aria-label="返回" title="返回">
+              <svg class="icon icon-back" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M14.5 6.5 9 12l5.5 5.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M9 12h9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+            <button id="btn-help" type="button" class="icon-btn ghost" aria-label="操作说明" title="操作说明">
+              <svg class="icon icon-help" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M7 4.5h10a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 18V6A1.5 1.5 0 0 1 7 4.5Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                />
+                <path d="M9 8.5h6M9 12h6M9 15.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button id="btn-play" type="button" class="icon-btn" aria-label="暂停" title="暂停" data-mode="pause">
+              <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+              <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5.5v13l11-6.5-11-6.5z" />
+              </svg>
+              <svg class="icon icon-replay" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M7.5 7.5A6.5 6.5 0 1 1 6 12"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+                <path d="M7.5 4v4.5H12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+          <div class="timeline-card">
+            <div class="meta-row">
+              <span id="year-label">第 1 年</span>
+              <span id="season-label">春</span>
+              <span id="day-label">清晨</span>
+              <span id="weather-label">晴暖</span>
+              <span id="stage-label">幼苗</span>
+            </div>
+            <div
+              class="progress-track"
+              id="life-scrub"
+              role="slider"
+              tabindex="0"
+              aria-label="生命进度"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              title="拖动滑块跳到对应时间"
+            >
+              <div id="life-progress" class="progress-fill"></div>
+              <div id="life-thumb" class="progress-thumb" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast" class="toast hidden" role="status"></div>
+
+      <div id="help-modal" class="help-modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="help-backdrop" data-help-close></div>
+        <div class="help-panel">
+          <div class="help-head">
+            <h2 id="help-title">操作说明</h2>
+            <button type="button" class="help-close" data-help-close aria-label="关闭">×</button>
+          </div>
+          <ul class="help-list">
+            <li>
+              <span class="help-key">左键拖动</span>
+              <span class="help-desc">旋转视角，环绕树木观看</span>
+            </li>
+            <li>
+              <span class="help-key">中键 / 右键拖动</span>
+              <span class="help-desc">平移画面，挪动观察位置</span>
+            </li>
+            <li>
+              <span class="help-key">滚轮</span>
+              <span class="help-desc">拉近或拉远，缩放远近</span>
+            </li>
+            <li>
+              <span class="help-key">F11</span>
+              <span class="help-desc">进入 / 退出全屏，沉浸观看</span>
+            </li>
+            <li>
+              <span class="help-key">生命进度条</span>
+              <span class="help-desc">点击或拖动，跳到对应人生阶段</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div
+        id="catalog-modal"
+        class="catalog-modal hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="catalog-title"
+      >
+        <div class="help-backdrop" data-catalog-close></div>
+        <div class="catalog-panel">
+          <div class="help-head">
+            <h2 id="catalog-title">树木图鉴</h2>
+            <button type="button" class="help-close" data-catalog-close aria-label="关闭图鉴">×</button>
+          </div>
+          <p class="catalog-meta hidden" id="catalog-meta"></p>
+          <div id="catalog-grid" class="catalog-grid"></div>
+          <nav class="catalog-pager" id="catalog-pager" aria-label="图鉴分页">
+            <span class="catalog-total" id="catalog-total"></span>
+            <div class="catalog-pager-controls">
+              <label class="catalog-goto" for="catalog-goto">
+                前往
+                <input
+                  id="catalog-goto"
+                  class="catalog-goto-input"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  step="1"
+                  aria-label="跳转到页码"
+                />
+                页
+              </label>
+              <button type="button" id="catalog-prev" class="catalog-page-btn" aria-label="上一页">‹</button>
+              <div class="catalog-page-list" id="catalog-page-list" role="list"></div>
+              <button type="button" id="catalog-next" class="catalog-page-btn" aria-label="下一页">›</button>
+            </div>
+          </nav>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

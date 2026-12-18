@@ -1,0 +1,7 @@
+node_modules
+dist
+TreeLife.html
+TreeLife.html.sha256
+.DS_Store
+*.log
+.vite
