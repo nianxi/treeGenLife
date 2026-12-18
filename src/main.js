@@ -25,6 +25,7 @@ import {
   yearFractionAtLife,
 } from './life/seasons.js'
 import { createAmbience } from './audio/ambience.js'
+import { createStudioEffects } from './effects/studioEffects.js'
 import { CATALOG_THUMBS } from './life/catalogThumbs.js'
 
 const heightCache = new Map()
@@ -76,6 +77,7 @@ const rehomeBtn = document.getElementById('rehome')
 const treeNameZh = document.getElementById('tree-name-zh')
 const treeNameEn = document.getElementById('tree-name-en')
 const ambience = createAmbience()
+const studioFx = createStudioEffects()
 
 const CATALOG_PAGE_SIZE = 10
 const catalogEntries = listCatalogTrees()
@@ -449,6 +451,7 @@ function removeChristmasLights() {
 
 function clearPlant() {
   removeChristmasLights()
+  studioFx.detach()
   if (state.tree) {
     world.plantRoot.remove(state.tree)
     state.tree.dispose?.()
@@ -659,6 +662,8 @@ async function rebuildTree(force = false) {
       state.framed = true
     }
     world.setLeafSource(next)
+    studioFx.attach(next, state.seed)
+    studioFx.sync(visual)
     syncChristmasLights(visual, progress)
     state.lastSeasonMesh = visual.seasonIndex
     state.lastCanopyStep = visual.canopyStep ?? -1
@@ -728,6 +733,7 @@ function updateHud(force = false) {
 
   world.applySeason(visual, force)
   world.updateTerrain(lifeProgress, visual.seasonIndex, state.age)
+  studioFx.sync(visual)
   syncAmbience(visual)
 
   applyTreeScale(false)
@@ -1097,6 +1103,7 @@ function tick(now) {
   }
   if (state.lights?.visible) updateChristmasLights(state.lights, state.elapsed)
   if (state.seed && state.playing && !state.ended) ambience.tick(dt)
+  studioFx.tick(dt)
 
   if (world.render) world.render()
   else world.renderer.render(world.scene, world.camera)

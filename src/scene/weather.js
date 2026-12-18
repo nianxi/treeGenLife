@@ -373,13 +373,11 @@ export function createWeatherSystem(scene, gfx = {}) {
   const { mesh: snow } = createSnowFlakes(snowN)
   const mist = createMoteField(mistN, 0xb8c8d4, 0.55, 0.012)
   const dust = createMoteField(dustN, 0xd2b48c, 0.22, 0.035)
-  // Spring midges — soft fluorescent dots (not dark litter specks).
-  const bugs = createMoteField(bugN, 0xb8ff6a, 0.11, -0.015)
+  // Legacy mote field kept for API compatibility; Studio Insects is mesh bite-holes.
+  const bugs = createMoteField(bugN, 0x2a2418, 0.09, -0.02)
   mist.material.blending = THREE.AdditiveBlending
   dust.material.uniforms.uColor.value.set(0xc4a574)
-  bugs.material.blending = THREE.AdditiveBlending
-  bugs.material.uniforms.uColor.value.set(0xc8ff7a)
-  bugs.material.uniforms.uSize.value = 0.12
+  bugs.material.uniforms.uColor.value.set(0x1a1810)
 
   root.add(rain, snow, mist, dust, bugs)
 
@@ -431,7 +429,8 @@ export function createWeatherSystem(scene, gfx = {}) {
     shownSnow = easeToward(shownSnow, targetSnow, dt, 2.4, 1.2)
     const mistT = Math.max(current.mist, current.moss * 0.35)
     const dustT = Math.max(current.drought * 0.9, current.fire * 0.35)
-    const bugsT = current.insects
+    // Insects damage is Studio mesh overlay (bite holes) — do not spawn mote bugs.
+    const bugsT = 0
     shownMist = easeToward(shownMist, mistT, dt, 2.4, 1.4)
     shownDust = easeToward(shownDust, dustT, dt, 2.4, 1.4)
     shownBugs = easeToward(shownBugs, bugsT, dt, 2.6, 1.5)
@@ -481,11 +480,9 @@ export function createWeatherSystem(scene, gfx = {}) {
     if (bugs.visible) {
       const u = bugs.material.uniforms
       u.uTime.value = elapsed
-      u.uWind.value = 0.12 + wind * 0.2
-      // Additive glow reads as tiny firefly / midge lamps.
-      u.uOpacity.value = Math.min(0.95, 0.28 + shownBugs * 0.7)
-      u.uSize.value = 0.1 + shownBugs * 0.08
-      u.uColor.value.setRGB(0.72 + shownBugs * 0.15, 1.0, 0.38 + shownBugs * 0.12)
+      u.uWind.value = 0.15 + wind * 0.25
+      u.uOpacity.value = Math.min(0.7, shownBugs * 0.75)
+      u.uSize.value = 0.07 + shownBugs * 0.04
     }
 
     // Summer storm lightning — brief exposure kick for the world paint.

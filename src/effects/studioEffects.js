@@ -1,0 +1,178 @@
+/**
+ * TreeGen Studio Model Effects (Moss + Insects) — ported from
+ * SamG-Coder/ProcThreeTree editor/effect-material.js + effect-surface.glsl.
+ * These are the same shader overlays as Effects → Environment/Moss and Damage/Insects.
+ */
+import * as THREE from 'three'
+import noiseGlsl from './effect-noise.glsl?raw'
+import paintGlsl from './effect-surface.glsl?raw'
+
+const surface = noiseGlsl + paintGlsl
+
+const varying = /* glsl */ `
+varying vec3 fxPos;
+varying float fxUp;
+flat varying float fxBlade;
+`
+
+const bend = /* glsl */ `
+fxPos=(position-fxRoot)/fxExtent;
+fxUp=normal.y;
+fxBlade=fxStride<1.?-1.:fract(sin(floor(float(gl_VertexID)/max(fxStride,1.))*.375+1.)*772.418);
+float flex=fxPlant.z*fxHarm.z;
+if(flex>0.){
+  float weight=clamp(fxPos.y,0.,1.);
+  float gust=.093+.024*sin(fxTime*2.32+fxPos.y*3.)+.009*sin(5.1*fxTime+fxPos.z*11.);
+  transformed.x+=fxExtent*flex*weight*weight*gust;
+  transformed.y-=fxExtent*flex*weight*max(0.,fxPos.x)*.13;
+}
+`
+
+function makeUniforms() {
+  return {
+    fxSeason: { value: new THREE.Vector4(0, 0, 0, 0) },
+    fxAir: { value: new THREE.Vector4(0, 0, 0, 0) },
+    fxHarm: { value: new THREE.Vector4(0, 0, 0, 0) },
+    fxPlant: { value: new THREE.Vector4() },
+    fxWoody: { value: 1 },
+    fxExtent: { value: 1 },
+    fxRoot: { value: new THREE.Vector3() },
+    fxHeight: { value: 1 },
+    fxStride: { value: 0 },
+    fxTime: { value: 2 },
+    fxCycle: { value: new THREE.Vector2() },
+  }
+}
+
+function patchMaterial(mesh, uniforms) {
+  const source = mesh.material
+  if (!source || source.userData?.studioFxPatched) return
+  const leaf = mesh.name === 'leaf'
+  const prevCompile = source.onBeforeCompile
+  const prevKey = source.customProgramCacheKey?.bind(source)
+  source.userData.studioFxPatched = true
+  source.customProgramCacheKey = () => `${prevKey?.() || source.uuid}-studio-fx`
+  source.onBeforeCompile = (shader) => {
+    if (typeof prevCompile === 'function') prevCompile.call(source, shader)
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader =
+      varying +
+      /* glsl */ `
+      uniform vec4 fxPlant, fxHarm;
+      uniform float fxStride, fxTime, fxExtent;
+      uniform vec3 fxRoot;
+    ` +
+      shader.vertexShader.replace('#include <project_vertex>', `${bend}\n#include <project_vertex>`)
+    const mask = /* glsl */ `
+      float fxLeaf=${leaf ? 'fxPlant.w' : '0.'};
+      vec4 wear=fxWear(fxPos,fxBlade);
+      #ifdef USE_MAP
+      if(fxLeaf>.5 && fxHarm.y>0.)
+        wear.z=max(wear.z,fxBites(vMapUv,fxBlade));
+      #endif
+      fxCull(fxPos,fxLeaf,wear);
+    `
+    shader.fragmentShader =
+      varying +
+      surface +
+      shader.fragmentShader
+        .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${mask}`)
+        .replace(
+          '#include <lights_physical_fragment>',
+          /* glsl */ `
+        vec3 glow;
+        fxPaint(diffuseColor.rgb,roughnessFactor,glow,fxPos,fxUp,fxLeaf,wear);
+        totalEmissiveRadiance+=glow;
+        #include <lights_physical_fragment>`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          /* glsl */ `
+        outgoingLight=fxVeil(outgoingLight,fxPos);
+        #include <opaque_fragment>`,
+        )
+  }
+  source.needsUpdate = true
+}
+
+/**
+ * Attach Studio effect uniforms to a live createTree() mesh and drive
+ * Moss (fxAir.w) + Insects (fxHarm.y) during spring.
+ */
+export function createStudioEffects() {
+  const uniforms = makeUniforms()
+  let attached = null
+
+  function bindPlantFlags(tree, seed) {
+    const size = new THREE.Vector3()
+    const box = new THREE.Box3().setFromObject(tree)
+    box.getSize(size)
+    uniforms.fxExtent.value = Math.max(0.001, size.x, size.y, size.z)
+    uniforms.fxHeight.value = size.y / uniforms.fxExtent.value
+    box.getCenter(uniforms.fxRoot.value)
+    uniforms.fxRoot.value.y = box.min.y
+
+    const evergreen = !!seed?.evergreen
+    const leaf = tree.children?.find?.((c) => c.name === 'leaf') || tree.children?.[1]
+    const hasLeaves = !!(leaf?.geometry?.index?.count > 0)
+    const bladeStride = leaf?.geometry?.userData?.bladeStride
+    const posCount = leaf?.geometry?.attributes?.position?.count || 0
+    const statsLeaves = tree.stats?.leaves
+    const stride =
+      leaf &&
+      !tree.recipe?.asset &&
+      !tree.recipe?.planes &&
+      (bladeStride ?? (statsLeaves ? posCount / statsLeaves : 0))
+    uniforms.fxStride.value = Number.isInteger(stride) && stride > 0 ? stride : 0
+    uniforms.fxWoody.value = 1
+    uniforms.fxPlant.value.set(
+      Number(!evergreen),
+      Number(evergreen),
+      1,
+      Number(hasLeaves),
+    )
+  }
+
+  function attach(tree, seed = null) {
+    detach()
+    if (!tree) return
+    attached = tree
+    bindPlantFlags(tree, seed)
+    tree.traverse((obj) => {
+      if (obj.isMesh) patchMaterial(obj, uniforms)
+    })
+  }
+
+  function detach() {
+    attached = null
+    uniforms.fxAir.value.set(0, 0, 0, 0)
+    uniforms.fxHarm.value.set(0, 0, 0, 0)
+    uniforms.fxSeason.value.set(0, 0, 0, 0)
+  }
+
+  /** Drive Moss + Insects from the current season visual (spring only). */
+  function sync(visual) {
+    const spring = (visual?.seasonIndex ?? -1) === 0
+    if (!spring) {
+      uniforms.fxSeason.value.set(0, 0, 0, 0)
+      uniforms.fxAir.value.set(0, 0, 0, 0)
+      uniforms.fxHarm.value.set(0, 0, 0, 0)
+      return
+    }
+    const w = visual.weather || {}
+    // Studio Effects tiles: Environment Moss (w) + Damage Insects (y).
+    // Keep a solid spring baseline even on clear days; weather can boost.
+    const moss = Math.min(1, 0.62 + (w.moss ?? 0) * 0.45)
+    const insects = Math.min(1, 0.68 + (w.insects ?? 0) * 0.35)
+    uniforms.fxSeason.value.set(0.55, 0, 0, 0)
+    uniforms.fxAir.value.set(0, 0, 0, moss)
+    uniforms.fxHarm.value.set(0, insects, 0, 0)
+  }
+
+  function tick(dt = 1 / 60) {
+    if (!attached) return
+    uniforms.fxTime.value += Math.min(0.08, dt)
+  }
+
+  return { attach, detach, sync, tick, uniforms }
+}

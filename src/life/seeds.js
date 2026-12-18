@@ -675,12 +675,8 @@ export function buildGrowthRecipe(seedProfile, age, seasonVisual, lifeProgress =
     base.habit = 'snow'
   } else if (weatherId === 'storm' && lifeProgress > 0.35 && canopy > 0.35) {
     base.habit = 'storm'
-  } else if (
-    (weatherId === 'mist' || weatherId === 'shower') &&
-    seasonIndex === 0 &&
-    lifeProgress > 0.55
-  ) {
-    // Only older trunks pick up spring moss — young bark stayed oddly green.
+  } else if (seasonIndex === 0 && lifeProgress > 0.35) {
+    // Spring uses Studio Effects Moss overlay; habit moss reinforces older bark.
     base.habit = 'moss'
   }
 

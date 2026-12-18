@@ -242,13 +242,13 @@ function pickWeather(seasonIndex, seed = 1) {
     const fall = 0.72 + roll * 0.22
     return wx({ id: 'snow', label: '落雪', snow: fall, mist: 0.22 + roll * 0.12 })
   }
-  // 春 — cool/green air + fluorescent midges; avoid heavy mist+rain (reads as dead ash).
+  // 春 — Studio Effects Moss + Insects run every spring; weather only boosts them.
   if (seasonIndex === 0) {
-    if (roll < 0.34) return wx({ id: 'insects', label: '春虫', insects: 0.88, mist: 0.1, moss: 0.28 })
-    if (roll < 0.5) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16, moss: 0.18 })
-    if (roll < 0.62) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.55, rain: 0.06 })
-    if (roll < 0.74) return wx({ id: 'mist', label: '薄雾', mist: 0.4, moss: 0.2 })
-    return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.12, insects: 0.42 })
+    if (roll < 0.28) return wx({ id: 'insects', label: '春虫', insects: 0.9, mist: 0.1, moss: 0.35 })
+    if (roll < 0.46) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.7, rain: 0.06, insects: 0.45 })
+    if (roll < 0.6) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16, moss: 0.28, insects: 0.35 })
+    if (roll < 0.74) return wx({ id: 'mist', label: '薄雾', mist: 0.4, moss: 0.32, insects: 0.4 })
+    return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.4, insects: 0.55 })
   }
   // 夏 — Storm damage (暴风雨) + Rain / Mist / heat
   if (seasonIndex === 1) {
