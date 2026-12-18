@@ -58,7 +58,10 @@ const lifeProgressEl = document.getElementById('life-progress')
 const lifeThumb = document.getElementById('life-thumb')
 const lifeScrub = document.getElementById('life-scrub')
 const btnPlay = document.getElementById('btn-play')
+const btnMute = document.getElementById('btn-mute')
 const btnHelp = document.getElementById('btn-help')
+/** User mute preference — survives pause / rehome until toggled again. */
+let userMuted = false
 const helpModal = document.getElementById('help-modal')
 const btnPick = document.getElementById('btn-pick')
 const catalogModal = document.getElementById('catalog-modal')
@@ -282,6 +285,14 @@ function setPlayMode(mode) {
   const label = mode === 'pause' ? '暂停' : mode === 'play' ? '继续' : '再看一遍'
   btnPlay.setAttribute('aria-label', label)
   btnPlay.title = label
+}
+
+function syncMuteBtn() {
+  if (!btnMute) return
+  btnMute.dataset.muted = userMuted ? 'true' : 'false'
+  const label = userMuted ? '取消静音' : '静音'
+  btnMute.setAttribute('aria-label', label)
+  btnMute.title = label
 }
 
 const gpuFallback = document.getElementById('gpu-fallback')
@@ -682,8 +693,9 @@ async function adoptSeed(seed) {
   hud.classList.remove('hidden')
   syncTreeNameTag(seed)
   ambience.unlock()
-  ambience.setMuted(false)
+  ambience.setMuted(userMuted)
   ambience.setPaused(false)
+  syncMuteBtn()
 
   const boot = seasonVisuals(0, 0, seed.seed ?? 1, !!seed.evergreen)
   const alpine = seedIsAlpine(seed)
@@ -742,6 +754,13 @@ function openPicker() {
   renderPicker()
 }
 
+btnMute?.addEventListener('click', () => {
+  ambience.unlock()
+  userMuted = !userMuted
+  ambience.setMuted(userMuted)
+  syncMuteBtn()
+})
+
 btnPlay.addEventListener('click', () => {
   ambience.unlock()
   if (state.ended) {
@@ -757,8 +776,9 @@ btnPlay.addEventListener('click', () => {
     state.targetScale = null
     heightCache.clear()
     setPlayMode('pause')
-    ambience.setMuted(false)
+    ambience.setMuted(userMuted)
     ambience.setPaused(false)
+    syncMuteBtn()
     const alpine = seedIsAlpine(state.seed)
     state.seed.alpine = alpine
     world.setTerrainStyle?.(alpine ? 'alpine' : 'meadow')

@@ -395,11 +395,20 @@ h1 {
 .hud-controls .icon-btn[data-mode='pause'] .icon-pause,
 .hud-controls .icon-btn[data-mode='play'] .icon-play,
 .hud-controls .icon-btn[data-mode='replay'] .icon-replay,
+.hud-controls .icon-btn[data-muted='false'] .icon-sound,
+.hud-controls .icon-btn[data-muted='true'] .icon-mute,
 .hud-controls .icon-btn .icon-back,
 .hud-controls .icon-btn .icon-help,
 .name-actions .icon-btn .icon-back,
 .name-actions .icon-btn .icon-help {
   display: block;
+}
+
+.hud-controls .icon-btn.ghost:hover,
+.hud-controls .icon-btn.ghost:focus-visible {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--moss);
+  border-color: rgba(30, 58, 47, 0.28);
 }
 
 .help-modal,

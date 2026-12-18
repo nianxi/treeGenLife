@@ -526,5 +526,8 @@ export function createAmbience() {
     get paused() {
       return paused
     },
+    get muted() {
+      return muted
+    },
   }
 }
