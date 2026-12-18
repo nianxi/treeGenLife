@@ -253,7 +253,7 @@ h1 {
 .import-btn,
 .ghost,
 .hud-controls .icon-btn,
-.name-actions .icon-btn {
+.name-stack > .icon-btn {
   appearance: none;
   border: 0;
   border-radius: 999px;
@@ -374,7 +374,7 @@ h1 {
 }
 
 .hud-controls .icon-btn,
-.name-actions .icon-btn {
+.name-stack > .icon-btn {
   width: 42px;
   height: 42px;
   padding: 0;
@@ -385,7 +385,7 @@ h1 {
 }
 
 .hud-controls .icon-btn .icon,
-.name-actions .icon-btn .icon {
+.name-stack > .icon-btn .icon {
   width: 20px;
   height: 20px;
   display: none;
@@ -399,7 +399,7 @@ h1 {
 .hud-controls .icon-btn[data-muted='true'] .icon-mute,
 .hud-controls .icon-btn .icon-back,
 .hud-controls .icon-btn .icon-help,
-.name-actions .icon-btn .icon-back {
+.name-stack > .icon-btn .icon-back {
   display: block;
 }
 
@@ -792,10 +792,10 @@ h1 {
   left: 22px;
   z-index: 1;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
   gap: 10px;
-  max-width: min(380px, calc(100% - 44px));
+  max-width: min(420px, calc(100% - 44px));
   pointer-events: none;
 }
 
@@ -816,15 +816,13 @@ h1 {
   pointer-events: none;
 }
 
-.name-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.name-stack > .icon-btn {
   pointer-events: auto;
+  flex: 0 0 auto;
 }
 
-.name-actions .icon-btn.ghost:hover,
-.name-actions .icon-btn.ghost:focus-visible {
+.name-stack > .icon-btn.ghost:hover,
+.name-stack > .icon-btn.ghost:focus-visible {
   background: rgba(255, 255, 255, 0.92);
   color: var(--moss);
   border-color: rgba(30, 58, 47, 0.28);
