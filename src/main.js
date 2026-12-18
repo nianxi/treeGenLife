@@ -587,6 +587,7 @@ function currentVisual() {
     lifeProgress,
     state.seed.seed ?? 1,
     !!state.seed.evergreen,
+    seedIsRiparian(state.seed),
   )
 
   // Studio: evergreens keep needles; bare end has nothing left to shed.
@@ -705,7 +706,13 @@ async function adoptSeed(seed) {
   ambience.setPaused(false)
   syncMuteBtn()
 
-  const boot = seasonVisuals(yearFractionAtLife(0), 0, seed.seed ?? 1, !!seed.evergreen)
+  const boot = seasonVisuals(
+    yearFractionAtLife(0),
+    0,
+    seed.seed ?? 1,
+    !!seed.evergreen,
+    seedIsRiparian(seed),
+  )
   const alpine = seedIsAlpine(seed)
   seed.alpine = alpine
   // Highland trees get ridged mountain ground; others keep the gentle yard.

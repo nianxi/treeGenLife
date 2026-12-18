@@ -181,7 +181,8 @@ export function createStudioEffects() {
       return
     }
 
-    if (secondAutumn && (w.fire ?? 0) > 0.25) {
+    // Riparian / 水边 trees never take Studio Fire damage.
+    if (secondAutumn && !visual?.riparian && (w.fire ?? 0) > 0.25) {
       const fire = Math.min(1, 0.55 + (w.fire ?? 0) * 0.4)
       const drought = Math.min(0.45, (w.drought ?? 0) * 0.5)
       uniforms.fxSeason.value.set(0, 0, 0.72, 0)

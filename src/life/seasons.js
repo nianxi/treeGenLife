@@ -247,7 +247,7 @@ function wx(partial) {
 function pickWeather(
   seasonIndex,
   seed = 1,
-  { firstSummer = false, secondSummer = false, secondAutumn = false } = {},
+  { firstSummer = false, secondSummer = false, secondAutumn = false, riparian = false } = {},
 ) {
   const roll = ((Math.imul(seasonIndex + 1, 2654435761 ^ (seed | 0)) >>> 0) % 1000) / 1000
   // 冬 — always snow first: no bare white ground without flakes in the air.
@@ -280,8 +280,9 @@ function pickWeather(
     if (roll < 0.82) return wx({ id: 'mist', label: '热雾', mist: 0.42 })
     return wx({ id: 'clear-hot', label: '烈日', mist: 0.05 })
   }
-  // 秋 — first pass: drought / rain / mist; second pass may add Studio Fire.
-  if (secondAutumn && roll < 0.36) {
+  // 秋 — first pass: drought / rain / mist; second pass may add Studio Fire
+  // (never on riparian / 水边 trees — wet feet don't burn).
+  if (secondAutumn && !riparian && roll < 0.36) {
     return wx({ id: 'fire', label: '山火', fire: 0.78, drought: 0.55, mist: 0.14 })
   }
   if (roll < 0.32) return wx({ id: 'drought', label: '秋旱', drought: 0.85, mist: 0.08 })
@@ -495,7 +496,13 @@ function dayCycle(localInSeason) {
  * in the last quarter so the sky does not hard-cut.
  * Each season also runs a full day→night arc.
  */
-export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = false) {
+export function seasonVisuals(
+  yearFraction,
+  lifeProgress,
+  seed = 1,
+  evergreen = false,
+  riparian = false,
+) {
   const t = ((yearFraction % 1) + 1) % 1
   const seasonFloat = t * 4
   const seasonIndex = Math.min(3, Math.floor(seasonFloat))
@@ -509,6 +516,7 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
   const secondSummer = seasonIndex === 1 && seasonCard === 4
   const firstAutumn = seasonIndex === 2 && seasonCard === 1
   const secondAutumn = seasonIndex === 2 && seasonCard === 5
+  const wetFeet = !!riparian
 
   const base = mixPacks(SEASON_PACKS[seasonIndex], SEASON_PACKS[nextIndex], blend)
   const dayOfYear = Math.max(1, Math.min(365, Math.round(t * 364) + 1))
@@ -516,7 +524,12 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
   const frailty = Math.max(0, (lifeProgress - 0.72) / 0.28)
   const day = dayCycle(local)
   let weather = applyMistWindow(
-    pickWeather(seasonIndex, seed, { firstSummer, secondSummer, secondAutumn }),
+    pickWeather(seasonIndex, seed, {
+      firstSummer,
+      secondSummer,
+      secondAutumn,
+      riparian: wetFeet,
+    }),
     day.phase,
     day.label,
   )
@@ -563,6 +576,7 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
     secondSummer,
     firstAutumn,
     secondAutumn,
+    riparian: wetFeet,
     dayOfYear,
     weather,
     frost,
