@@ -22,17 +22,27 @@ export const LIFE_DURATION = SEASON_SECONDS * SEASON_SEQUENCE.length
 export const SEASON_LOOPS = SEASON_SEQUENCE.length / 4
 
 /**
+ * Which life-timeline card we are on (夏0 → 秋1 → 冬2 → 春3 → 夏4 → 秋5).
+ */
+export function seasonCardAtLife(lifeProgress) {
+  const segments = SEASON_SEQUENCE.length
+  const p = Math.max(0, Math.min(1, lifeProgress))
+  const pos = Math.min(p * segments, segments - 1e-6)
+  const card = Math.floor(pos)
+  return {
+    card,
+    local: pos - card,
+    seasonIndex: SEASON_SEQUENCE[card] ?? 2,
+  }
+}
+
+/**
  * Map life progress (0→1) onto a visual yearFraction for seasonVisuals.
  * 0 = start of summer; end of life lands in late autumn (no final winter).
  */
 export function yearFractionAtLife(lifeProgress) {
-  const segments = SEASON_SEQUENCE.length
-  const p = Math.max(0, Math.min(1, lifeProgress))
-  const pos = Math.min(p * segments, segments - 1e-6)
-  const seg = Math.floor(pos)
-  const local = pos - seg
-  const season = SEASON_SEQUENCE[seg] ?? 2
-  return (season + local) / 4
+  const { seasonIndex, local } = seasonCardAtLife(lifeProgress)
+  return (seasonIndex + local) / 4
 }
 
 /** Discrete canopy buckets — rebuild only when the bucket changes. */
@@ -234,7 +244,7 @@ function wx(partial) {
 }
 
 /** One stable weather pick per season (does not flicker mid-season). */
-function pickWeather(seasonIndex, seed = 1) {
+function pickWeather(seasonIndex, seed = 1, { firstSummer = false } = {}) {
   const roll = ((Math.imul(seasonIndex + 1, 2654435761 ^ (seed | 0)) >>> 0) % 1000) / 1000
   // 冬 — always snow first: no bare white ground without flakes in the air.
   if (seasonIndex === 3) {
@@ -242,20 +252,25 @@ function pickWeather(seasonIndex, seed = 1) {
     const fall = 0.72 + roll * 0.22
     return wx({ id: 'snow', label: '落雪', snow: fall, mist: 0.22 + roll * 0.12 })
   }
-  // 春 — Studio Effects Moss + Insects run every spring; weather only boosts them.
+  // 春 — Moss weather only (Studio Insects runs in the first summer instead).
   if (seasonIndex === 0) {
-    if (roll < 0.28) return wx({ id: 'insects', label: '春虫', insects: 0.9, mist: 0.1, moss: 0.35 })
-    if (roll < 0.46) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.7, rain: 0.06, insects: 0.45 })
-    if (roll < 0.6) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16, moss: 0.28, insects: 0.35 })
-    if (roll < 0.74) return wx({ id: 'mist', label: '薄雾', mist: 0.4, moss: 0.32, insects: 0.4 })
-    return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.4, insects: 0.55 })
+    if (roll < 0.36) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.72, rain: 0.05 })
+    if (roll < 0.54) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16, moss: 0.4 })
+    if (roll < 0.72) return wx({ id: 'mist', label: '薄雾', mist: 0.4, moss: 0.45 })
+    return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.55 })
   }
-  // 夏 — Storm damage (暴风雨) + Rain / Mist / heat
+  // 夏 — first pass: dry/hot for cicadas (no 暴风雨); second pass may storm.
   if (seasonIndex === 1) {
-    if (roll < 0.34) return wx({ id: 'storm', label: '暴风雨', rain: 0.92, mist: 0.45, storm: 0.9 })
-    if (roll < 0.5) return wx({ id: 'rain', label: '夏雨', rain: 0.62, mist: 0.32 })
-    if (roll < 0.66) return wx({ id: 'mist', label: '热雾', mist: 0.42 })
-    if (roll < 0.78) return wx({ id: 'fire', label: '干雷', fire: 0.55, mist: 0.1, drought: 0.25 })
+    if (firstSummer) {
+      if (roll < 0.42) return wx({ id: 'clear-hot', label: '烈日', mist: 0.04 })
+      if (roll < 0.68) return wx({ id: 'mist', label: '热雾', mist: 0.36 })
+      if (roll < 0.84) return wx({ id: 'haze', label: '燥热', mist: 0.12, drought: 0.2 })
+      return wx({ id: 'clear-hot', label: '晴热', mist: 0.05 })
+    }
+    if (roll < 0.38) return wx({ id: 'storm', label: '暴风雨', rain: 0.92, mist: 0.45, storm: 0.9 })
+    if (roll < 0.54) return wx({ id: 'rain', label: '夏雨', rain: 0.62, mist: 0.32 })
+    if (roll < 0.7) return wx({ id: 'mist', label: '热雾', mist: 0.42 })
+    if (roll < 0.82) return wx({ id: 'fire', label: '干雷', fire: 0.55, mist: 0.1, drought: 0.25 })
     return wx({ id: 'clear-hot', label: '烈日', mist: 0.05 })
   }
   // 秋 — Drought damage + Rain / Mist / wind
@@ -451,13 +466,21 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
   const local = seasonFloat - seasonIndex
   // Hold most of the season, then ease into the next.
   const blend = smoothstep((local - 0.72) / 0.28)
+  const { card: seasonCard } = seasonCardAtLife(lifeProgress)
+  // Sequence card 0 = first summer; card 4 = second summer.
+  const firstSummer = seasonIndex === 1 && seasonCard === 0
+  const secondSummer = seasonIndex === 1 && seasonCard === 4
 
   const base = mixPacks(SEASON_PACKS[seasonIndex], SEASON_PACKS[nextIndex], blend)
   const dayOfYear = Math.max(1, Math.min(365, Math.round(t * 364) + 1))
   const { frost, litter } = seasonWeather(dayOfYear)
   const frailty = Math.max(0, (lifeProgress - 0.72) / 0.28)
   const day = dayCycle(local)
-  const weather = applyMistWindow(pickWeather(seasonIndex, seed), day.phase, day.label)
+  const weather = applyMistWindow(
+    pickWeather(seasonIndex, seed, { firstSummer, secondSummer }),
+    day.phase,
+    day.label,
+  )
   const canopy = canopyCover(t, evergreen, lifeProgress)
   const canopyStep = quantizeCanopy(canopy)
 
@@ -493,6 +516,9 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
     seasonIndex,
     seasonName: SEASON_NAMES[seasonIndex],
     seasonLocal: local,
+    seasonCard,
+    firstSummer,
+    secondSummer,
     dayOfYear,
     weather,
     frost,

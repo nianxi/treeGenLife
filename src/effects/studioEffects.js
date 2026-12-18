@@ -150,23 +150,34 @@ export function createStudioEffects() {
     uniforms.fxSeason.value.set(0, 0, 0, 0)
   }
 
-  /** Drive Moss + Insects from the current season visual (spring only). */
+  /**
+   * Studio Effects:
+   * - Spring → Moss only
+   * - First summer → Insects only (second summer keeps storm weather instead)
+   */
   function sync(visual) {
-    const spring = (visual?.seasonIndex ?? -1) === 0
-    if (!spring) {
-      uniforms.fxSeason.value.set(0, 0, 0, 0)
-      uniforms.fxAir.value.set(0, 0, 0, 0)
+    const seasonIndex = visual?.seasonIndex ?? -1
+    const spring = seasonIndex === 0
+    const firstSummer = !!visual?.firstSummer || (seasonIndex === 1 && visual?.seasonCard === 0)
+    const w = visual?.weather || {}
+
+    if (spring) {
+      const moss = Math.min(1, 0.66 + (w.moss ?? 0) * 0.4)
+      uniforms.fxSeason.value.set(0.55, 0, 0, 0)
+      uniforms.fxAir.value.set(0, 0, 0, moss)
       uniforms.fxHarm.value.set(0, 0, 0, 0)
       return
     }
-    const w = visual.weather || {}
-    // Studio Effects tiles: Environment Moss (w) + Damage Insects (y).
-    // Keep a solid spring baseline even on clear days; weather can boost.
-    const moss = Math.min(1, 0.62 + (w.moss ?? 0) * 0.45)
-    const insects = Math.min(1, 0.68 + (w.insects ?? 0) * 0.35)
-    uniforms.fxSeason.value.set(0.55, 0, 0, 0)
-    uniforms.fxAir.value.set(0, 0, 0, moss)
-    uniforms.fxHarm.value.set(0, insects, 0, 0)
+    if (firstSummer) {
+      const insects = Math.min(1, 0.72 + (w.insects ?? 0) * 0.3)
+      uniforms.fxSeason.value.set(0, 0.4, 0, 0)
+      uniforms.fxAir.value.set(0, 0, 0, 0)
+      uniforms.fxHarm.value.set(0, insects, 0, 0)
+      return
+    }
+    uniforms.fxSeason.value.set(0, 0, 0, 0)
+    uniforms.fxAir.value.set(0, 0, 0, 0)
+    uniforms.fxHarm.value.set(0, 0, 0, 0)
   }
 
   function tick(dt = 1 / 60) {
