@@ -233,6 +233,8 @@ export function createAmbience() {
     insects: 0,
     mist: 0,
     leafFall: 0,
+    firstAutumn: false,
+    secondAutumn: false,
   }
 
   function stopShot(shot) {
@@ -378,8 +380,9 @@ export function createAmbience() {
 
   function playFrog() {
     if (!ctx || !master || muted || paused) return
-    // Autumn nights by the pond — not summer.
-    if ((mix.seasonIndex | 0) !== 2 || (mix.night ?? 0) < 0.35) return
+    // First autumn nights only — second autumn stays quiet (fire season).
+    if ((mix.seasonIndex | 0) !== 2 || mix.secondAutumn) return
+    if ((mix.night ?? 0) < 0.35) return
     if ((mix.storm ?? 0) > 0.55 || (mix.rain ?? 0) > 0.7) return
     oneshot(pick(frogPool), {
       gain: 0.14 + Math.random() * 0.1,
@@ -476,7 +479,7 @@ export function createAmbience() {
 
     frogTimer -= dt
     if (frogTimer <= 0) {
-      if (si === 2 && night > 0.35) playFrog()
+      if (si === 2 && night > 0.35 && !mix.secondAutumn) playFrog()
       frogTimer = 1.4 + Math.random() * 3.2
     }
 

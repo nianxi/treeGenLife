@@ -1,7 +1,7 @@
 /**
- * TreeGen Studio Model Effects (Moss + Insects) — ported from
+ * TreeGen Studio Model Effects — ported from
  * SamG-Coder/ProcThreeTree editor/effect-material.js + effect-surface.glsl.
- * These are the same shader overlays as Effects → Environment/Moss and Damage/Insects.
+ * Environment/Moss (fxAir.w), Damage/Insects (fxHarm.y), Damage/Fire (fxHarm.w).
  */
 import * as THREE from 'three'
 import noiseGlsl from './effect-noise.glsl?raw'
@@ -97,7 +97,7 @@ function patchMaterial(mesh, uniforms) {
 
 /**
  * Attach Studio effect uniforms to a live createTree() mesh and drive
- * Moss (fxAir.w) + Insects (fxHarm.y) during spring.
+ * Moss / Insects / Fire from the seasonal weather picks.
  */
 export function createStudioEffects() {
   const uniforms = makeUniforms()
@@ -153,12 +153,15 @@ export function createStudioEffects() {
   /**
    * Studio Effects:
    * - Spring → Moss only
-   * - First summer → Insects only (second summer keeps storm weather instead)
+   * - Second summer → Insects may appear (Damage.y)
+   * - Second autumn → Fire may appear (Damage.w)
+   * First summer stays clear of Insects.
    */
   function sync(visual) {
     const seasonIndex = visual?.seasonIndex ?? -1
     const spring = seasonIndex === 0
-    const firstSummer = !!visual?.firstSummer || (seasonIndex === 1 && visual?.seasonCard === 0)
+    const secondSummer = !!visual?.secondSummer || (seasonIndex === 1 && visual?.seasonCard === 4)
+    const secondAutumn = !!visual?.secondAutumn || (seasonIndex === 2 && visual?.seasonCard === 5)
     const w = visual?.weather || {}
 
     if (spring) {
@@ -168,15 +171,25 @@ export function createStudioEffects() {
       uniforms.fxHarm.value.set(0, 0, 0, 0)
       return
     }
-    if (firstSummer) {
-      const insects = Math.min(1, 0.72 + (w.insects ?? 0) * 0.3)
-      uniforms.fxSeason.value.set(0, 0.4, 0, 0)
-      uniforms.fxAir.value.set(0, 0, 0, 0)
+
+    uniforms.fxAir.value.set(0, 0, 0, 0)
+
+    if (secondSummer && (w.insects ?? 0) > 0.25) {
+      const insects = Math.min(1, 0.58 + (w.insects ?? 0) * 0.42)
+      uniforms.fxSeason.value.set(0, 0.45, 0, 0)
       uniforms.fxHarm.value.set(0, insects, 0, 0)
       return
     }
+
+    if (secondAutumn && (w.fire ?? 0) > 0.25) {
+      const fire = Math.min(1, 0.55 + (w.fire ?? 0) * 0.4)
+      const drought = Math.min(0.45, (w.drought ?? 0) * 0.5)
+      uniforms.fxSeason.value.set(0, 0, 0.72, 0)
+      uniforms.fxHarm.value.set(drought, 0, 0, fire)
+      return
+    }
+
     uniforms.fxSeason.value.set(0, 0, 0, 0)
-    uniforms.fxAir.value.set(0, 0, 0, 0)
     uniforms.fxHarm.value.set(0, 0, 0, 0)
   }
 

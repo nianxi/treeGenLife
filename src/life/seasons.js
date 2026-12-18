@@ -227,7 +227,7 @@ function mixPacks(a, b, t) {
 /**
  * Studio Effects rows mapped into one seasonal pick:
  * Environment → Rain / Snow / Mist / Moss
- * Damage → Drought (秋) / Insects (春) / Storm (夏) / Fire (稀有)
+ * Damage → Drought (秋) / Insects (次夏) / Storm (夏) / Fire (次秋)
  */
 function wx(partial) {
   return {
@@ -244,7 +244,11 @@ function wx(partial) {
 }
 
 /** One stable weather pick per season (does not flicker mid-season). */
-function pickWeather(seasonIndex, seed = 1, { firstSummer = false } = {}) {
+function pickWeather(
+  seasonIndex,
+  seed = 1,
+  { firstSummer = false, secondSummer = false, secondAutumn = false } = {},
+) {
   const roll = ((Math.imul(seasonIndex + 1, 2654435761 ^ (seed | 0)) >>> 0) % 1000) / 1000
   // 冬 — always snow first: no bare white ground without flakes in the air.
   if (seasonIndex === 3) {
@@ -252,7 +256,7 @@ function pickWeather(seasonIndex, seed = 1, { firstSummer = false } = {}) {
     const fall = 0.72 + roll * 0.22
     return wx({ id: 'snow', label: '落雪', snow: fall, mist: 0.22 + roll * 0.12 })
   }
-  // 春 — Moss weather only (Studio Insects runs in the first summer instead).
+  // 春 — Moss weather only (Studio Insects may run in the second summer).
   if (seasonIndex === 0) {
     if (roll < 0.36) return wx({ id: 'moss', label: '苔湿', mist: 0.22, moss: 0.72, rain: 0.05 })
     if (roll < 0.54) return wx({ id: 'shower', label: '春雨', rain: 0.42, mist: 0.16, moss: 0.4 })
@@ -260,7 +264,7 @@ function pickWeather(seasonIndex, seed = 1, { firstSummer = false } = {}) {
     return wx({ id: 'clear', label: '晴暖', mist: 0.06, moss: 0.55 })
   }
   // 夏 — first pass: dry mornings for cicadas (afternoon storm layered later);
-  // second pass may be stormy any time of day.
+  // second pass: storms, and Insects damage may appear.
   if (seasonIndex === 1) {
     if (firstSummer) {
       if (roll < 0.42) return wx({ id: 'clear-hot', label: '烈日', mist: 0.04 })
@@ -268,13 +272,18 @@ function pickWeather(seasonIndex, seed = 1, { firstSummer = false } = {}) {
       if (roll < 0.84) return wx({ id: 'haze', label: '燥热', mist: 0.12, drought: 0.2 })
       return wx({ id: 'clear-hot', label: '晴热', mist: 0.05 })
     }
-    if (roll < 0.38) return wx({ id: 'storm', label: '暴风雨', rain: 0.92, mist: 0.45, storm: 0.9 })
-    if (roll < 0.54) return wx({ id: 'rain', label: '夏雨', rain: 0.62, mist: 0.32 })
-    if (roll < 0.7) return wx({ id: 'mist', label: '热雾', mist: 0.42 })
-    if (roll < 0.82) return wx({ id: 'fire', label: '干雷', fire: 0.55, mist: 0.1, drought: 0.25 })
+    if (secondSummer && roll < 0.34) {
+      return wx({ id: 'insects', label: '虫蛀', insects: 0.82, mist: 0.1, drought: 0.18 })
+    }
+    if (roll < 0.52) return wx({ id: 'storm', label: '暴风雨', rain: 0.92, mist: 0.45, storm: 0.9 })
+    if (roll < 0.68) return wx({ id: 'rain', label: '夏雨', rain: 0.62, mist: 0.32 })
+    if (roll < 0.82) return wx({ id: 'mist', label: '热雾', mist: 0.42 })
     return wx({ id: 'clear-hot', label: '烈日', mist: 0.05 })
   }
-  // 秋 — Drought damage + Rain / Mist / wind
+  // 秋 — first pass: drought / rain / mist; second pass may add Studio Fire.
+  if (secondAutumn && roll < 0.36) {
+    return wx({ id: 'fire', label: '山火', fire: 0.78, drought: 0.55, mist: 0.14 })
+  }
   if (roll < 0.32) return wx({ id: 'drought', label: '秋旱', drought: 0.85, mist: 0.08 })
   if (roll < 0.52) return wx({ id: 'rain', label: '秋雨', rain: 0.65, mist: 0.4 })
   if (roll < 0.68) return wx({ id: 'mist', label: '秋雾', mist: 0.55 })
@@ -495,9 +504,11 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
   // Hold most of the season, then ease into the next.
   const blend = smoothstep((local - 0.72) / 0.28)
   const { card: seasonCard } = seasonCardAtLife(lifeProgress)
-  // Sequence card 0 = first summer; card 4 = second summer.
+  // Cards: 0首夏 1首秋 2冬 3春 4次夏 5次秋.
   const firstSummer = seasonIndex === 1 && seasonCard === 0
   const secondSummer = seasonIndex === 1 && seasonCard === 4
+  const firstAutumn = seasonIndex === 2 && seasonCard === 1
+  const secondAutumn = seasonIndex === 2 && seasonCard === 5
 
   const base = mixPacks(SEASON_PACKS[seasonIndex], SEASON_PACKS[nextIndex], blend)
   const dayOfYear = Math.max(1, Math.min(365, Math.round(t * 364) + 1))
@@ -505,7 +516,7 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
   const frailty = Math.max(0, (lifeProgress - 0.72) / 0.28)
   const day = dayCycle(local)
   let weather = applyMistWindow(
-    pickWeather(seasonIndex, seed, { firstSummer }),
+    pickWeather(seasonIndex, seed, { firstSummer, secondSummer, secondAutumn }),
     day.phase,
     day.label,
   )
@@ -550,6 +561,8 @@ export function seasonVisuals(yearFraction, lifeProgress, seed = 1, evergreen = 
     seasonCard,
     firstSummer,
     secondSummer,
+    firstAutumn,
+    secondAutumn,
     dayOfYear,
     weather,
     frost,

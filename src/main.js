@@ -268,6 +268,9 @@ function syncAmbience(visual) {
   const w = visual.weather || {}
   ambience.setMix({
     seasonIndex: visual.seasonIndex ?? 1,
+    seasonCard: visual.seasonCard ?? 0,
+    firstAutumn: !!visual.firstAutumn,
+    secondAutumn: !!visual.secondAutumn,
     night: visual.night ?? 0,
     rain: Math.max(w.rain ?? 0, (w.storm ?? 0) * 0.85),
     snow: w.snow ?? 0,
