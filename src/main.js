@@ -1,5 +1,5 @@
 import './style.css'
-import { createTree } from 'threejs-tree-gen'
+import { buildTree } from './life/treeFactory.js'
 import {
   STARTER_SEEDS,
   seedFromRecipe,
@@ -621,12 +621,12 @@ async function rebuildTree(force = false) {
   const recipe = buildGrowthRecipe(state.seed, ageInt, visual, progress)
 
   try {
-    // Yield one frame so UI/FX keep moving before the sync createTree hitch.
-    await new Promise((r) => requestAnimationFrame(r))
+    // Grow + maps run in a worker so the render loop keeps ticking.
+    const next = await buildTree(recipe)
     if (!state.seed) {
+      next.dispose?.()
       return
     }
-    const next = createTree(recipe)
     const allowShadow = !!world.graphics?.settings?.shadows
     next.traverse((obj) => {
       if (obj.isMesh) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createTree, createRock } from 'threejs-tree-gen'
+import { buildRock, buildTree, cancelLowPriorityBuilds } from '../life/treeFactory.js'
 
 /** Seasonal understory drawn from TreeGen flowers, fungi, ferns, shrubs, moss. */
 const FLOWERS = [
@@ -255,6 +255,7 @@ export function createCompanions(scene, { terrainHeight, getLakeBasin } = {}) {
   let nextSlotId = 0
   let rebuildBudget = 0
   let riparian = false
+  let buildEpoch = 0
 
   function heightAt(x, z, lifeProgress = 0.2, season = 1, ageYears = 10) {
     if (typeof terrainHeight === 'function') {
@@ -379,6 +380,8 @@ export function createCompanions(scene, { terrainHeight, getLakeBasin } = {}) {
   }
 
   function clearAll() {
+    buildEpoch += 1
+    cancelLowPriorityBuilds()
     for (const slot of slots) removeSlot(slot)
     slots = []
     clearRocks()
@@ -388,40 +391,47 @@ export function createCompanions(scene, { terrainHeight, getLakeBasin } = {}) {
 
   function scatterRocks(seed) {
     clearRocks()
+    const epoch = buildEpoch
     const count = Math.floor(mulberry(seed + 71) * 3) // 0–2
     for (let i = 0; i < count; i++) {
       const species = ROCKS[Math.floor(mulberry(seed + i * 29) * ROCKS.length) % ROCKS.length]
       const pos = placeOnRing(i, count, seed + 901, i, 1.35 + mulberry(seed + i * 7) * 1.8)
       const h = 0.5 + mulberry(seed + i * 41) * 0.65
-      let mesh = null
-      try {
-        mesh = createRock({
-          species,
-          seed: (seed + i * 113) | 0,
-          height: h,
-          detail: 'balanced',
-          resolution: 128,
-          lichen: 0.15 + mulberry(seed + i * 53) * 0.45,
-          variant: mulberry(seed + i * 67) > 0.55 ? 'worn' : 'natural',
-        })
-      } catch (err) {
-        console.warn('rock failed', species, err)
-        continue
+      const recipe = {
+        species,
+        seed: (seed + i * 113) | 0,
+        height: h,
+        detail: 'balanced',
+        resolution: 128,
+        lichen: 0.15 + mulberry(seed + i * 53) * 0.45,
+        variant: mulberry(seed + i * 67) > 0.55 ? 'worn' : 'natural',
       }
-      mesh.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true
-          obj.receiveShadow = true
-        }
-      })
-      const group = new THREE.Group()
-      group.position.set(pos.x, heightAt(pos.x, pos.z), pos.z)
-      group.rotation.y = pos.yaw
-      // Nestle slightly into the soil.
-      group.position.y -= 0.04 + mulberry(seed + i * 11) * 0.06
-      group.add(mesh)
-      rockRoot.add(group)
-      rocks.push({ group, mesh, x: pos.x, z: pos.z })
+      const yaw = pos.yaw
+      const bury = 0.04 + mulberry(seed + i * 11) * 0.06
+      buildRock(recipe)
+        .then((mesh) => {
+          if (epoch !== buildEpoch) {
+            mesh.dispose?.()
+            return
+          }
+          mesh.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.castShadow = true
+              obj.receiveShadow = true
+            }
+          })
+          const group = new THREE.Group()
+          group.position.set(pos.x, heightAt(pos.x, pos.z), pos.z)
+          group.rotation.y = yaw
+          // Nestle slightly into the soil.
+          group.position.y -= bury
+          group.add(mesh)
+          rockRoot.add(group)
+          rocks.push({ group, mesh, x: pos.x, z: pos.z })
+        })
+        .catch((err) => {
+          if (String(err?.message || err) !== 'cancelled') console.warn('rock failed', species, err)
+        })
     }
   }
 
@@ -467,34 +477,42 @@ export function createCompanions(scene, { terrainHeight, getLakeBasin } = {}) {
     const key = `${slot.species}-${slot.gen}-${ageKey}`
     if (!force && !slot.pendingBuild && key === slot.displayedKey) return false
     slot.rebuilding = true
-    try {
-      const stageProgress = ageKey === 0 ? 0.2 : ageKey === 1 ? 0.65 : 0.88
-      const mesh = createTree(
-        recipeFor(slot.species, slot.seed + slot.gen * 13, stageProgress, phase),
-      )
-      mesh.traverse((obj) => {
-        if (obj.isMesh) {
-          // Companions casting shadows tank orbit FPS next to a dense spruce.
-          obj.castShadow = false
-          obj.receiveShadow = false
+    const epoch = buildEpoch
+    const stageProgress = ageKey === 0 ? 0.2 : ageKey === 1 ? 0.65 : 0.88
+    const recipe = recipeFor(slot.species, slot.seed + slot.gen * 13, stageProgress, phase)
+    buildTree(recipe, { priority: 'low' })
+      .then((mesh) => {
+        if (epoch !== buildEpoch || !slots.includes(slot)) {
+          mesh.dispose?.()
+          return
         }
+        mesh.traverse((obj) => {
+          if (obj.isMesh) {
+            // Companions casting shadows tank orbit FPS next to a dense spruce.
+            obj.castShadow = false
+            obj.receiveShadow = false
+          }
+        })
+        if (phase === 'wilt') applyWiltTint(mesh, 0.85)
+        const h = Math.max(0.08, mesh.parameters?.height || 0.4)
+        // Keep wilt height close to bloom so they don't "pop" smaller before the shrink phase.
+        const target = displayHeight(slot.kind, ageKey === 2 ? 0.7 : stageProgress)
+        mesh.scale.setScalar(Math.max(0.05, target / h))
+        clearSlot(slot)
+        slot.mesh = mesh
+        slot.group.add(mesh)
+        slot.displayedKey = key
+        slot.pendingBuild = false
       })
-      if (phase === 'wilt') applyWiltTint(mesh, 0.85)
-      const h = Math.max(0.08, mesh.parameters?.height || 0.4)
-      // Keep wilt height close to bloom so they don't "pop" smaller before the shrink phase.
-      const target = displayHeight(slot.kind, ageKey === 2 ? 0.7 : stageProgress)
-      mesh.scale.setScalar(Math.max(0.05, target / h))
-      clearSlot(slot)
-      slot.mesh = mesh
-      slot.group.add(mesh)
-      slot.displayedKey = key
-      slot.pendingBuild = false
-    } catch (err) {
-      console.warn('companion failed', slot.species, err)
-      slot.pendingBuild = false
-    } finally {
-      slot.rebuilding = false
-    }
+      .catch((err) => {
+        if (String(err?.message || err) !== 'cancelled') {
+          console.warn('companion failed', slot.species, err)
+        }
+        slot.pendingBuild = false
+      })
+      .finally(() => {
+        slot.rebuilding = false
+      })
     return true
   }
 

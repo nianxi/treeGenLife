@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createTree } from 'threejs-tree-gen'
+import { buildTree } from '../life/treeFactory.js'
 
 /** Floating pond flora (gone entirely in winter). */
 const FLOATING = [
@@ -203,6 +203,7 @@ export function createLake(scene) {
   let waveTime = 0
   /** @type {Array<{ group: THREE.Group, mesh: THREE.Object3D, u: number, v: number, phase: number }>} */
   let floats = []
+  let floatEpoch = 0
 
   function disposeMesh(mesh) {
     if (!mesh) return
@@ -283,6 +284,7 @@ export function createLake(scene) {
   }
 
   function clearFloats() {
+    floatEpoch += 1
     for (const item of floats) {
       floatRoot.remove(item.group)
       item.mesh?.dispose?.()
@@ -301,6 +303,7 @@ export function createLake(scene) {
     clearFloats()
     if (!active || !basin || seasonIndex === 3) return
 
+    const epoch = floatEpoch
     const count = 5 + Math.floor(mulberry(baseSeed + 19) * 4)
     for (let i = 0; i < count; i++) {
       const species = FLOATING[Math.floor(mulberry(baseSeed + i * 41) * FLOATING.length) % FLOATING.length]
@@ -309,49 +312,59 @@ export function createLake(scene) {
       const w = shoreWarp(ang, basin.shoreSeed)
       const lx = Math.cos(ang) * rad * (0.7 + 0.3 * w)
       const lz = Math.sin(ang) * rad * (0.7 + 0.3 * w)
-      let mesh = null
-      try {
-        mesh = createTree({
+      const yaw = mulberry(baseSeed + i * 7) * Math.PI * 2
+      const want = 0.2 + mulberry(baseSeed + i) * 0.18
+      const phase = mulberry(baseSeed + i * 13) * Math.PI * 2
+      buildTree(
+        {
           species,
           seed: (baseSeed + i * 97) | 0,
           detail: 'balanced',
           resolution: 128,
-        })
-      } catch (err) {
-        console.warn('lake float failed', species, err)
-        continue
-      }
-      mesh.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = false
-          obj.receiveShadow = false
-        }
-      })
-      mesh.updateMatrixWorld(true)
-      const box = new THREE.Box3().setFromObject(mesh)
-      const size = new THREE.Vector3()
-      box.getSize(size)
-      const want = 0.2 + mulberry(baseSeed + i) * 0.18
-      const tall = Math.max(size.y, 0.05)
-      mesh.scale.setScalar(Math.max(0.04, want / tall))
-      mesh.updateMatrixWorld(true)
-      box.setFromObject(mesh)
-      const minY = box.min.y
+        },
+        { priority: 'low' },
+      )
+        .then((mesh) => {
+          if (epoch !== floatEpoch || !active || !basin) {
+            mesh.dispose?.()
+            return
+          }
+          mesh.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.castShadow = false
+              obj.receiveShadow = false
+            }
+          })
+          mesh.updateMatrixWorld(true)
+          const box = new THREE.Box3().setFromObject(mesh)
+          const size = new THREE.Vector3()
+          box.getSize(size)
+          const tall = Math.max(size.y, 0.05)
+          mesh.scale.setScalar(Math.max(0.04, want / tall))
+          mesh.updateMatrixWorld(true)
+          box.setFromObject(mesh)
+          const minY = box.min.y
 
-      const group = new THREE.Group()
-      group.add(mesh)
-      mesh.position.y -= minY
-      group.rotation.y = mulberry(baseSeed + i * 7) * Math.PI * 2
-      floatRoot.add(group)
-      floats.push({
-        group,
-        mesh,
-        u: lx,
-        v: lz,
-        phase: mulberry(baseSeed + i * 13) * Math.PI * 2,
-      })
+          const group = new THREE.Group()
+          group.add(mesh)
+          mesh.position.y -= minY
+          group.rotation.y = yaw
+          floatRoot.add(group)
+          floats.push({
+            group,
+            mesh,
+            u: lx,
+            v: lz,
+            phase,
+          })
+          layoutFloats()
+        })
+        .catch((err) => {
+          if (String(err?.message || err) !== 'cancelled') {
+            console.warn('lake float failed', species, err)
+          }
+        })
     }
-    layoutFloats()
   }
 
   function layoutFloats() {
