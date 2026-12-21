@@ -145,7 +145,7 @@ function sampleWave(lx, lz, time) {
  * Natural pond: irregular shore, opaque sky-tinted water, seasonal level,
  * winter ice that stays cool blue-grey (not chalk white).
  */
-export function createLake(scene) {
+export function createLake(scene, { isViewBusy } = {}) {
   const root = new THREE.Group()
   root.name = 'Lake'
   root.visible = false
@@ -204,6 +204,8 @@ export function createLake(scene) {
   /** @type {Array<{ group: THREE.Group, mesh: THREE.Object3D, u: number, v: number, phase: number }>} */
   let floats = []
   let floatEpoch = 0
+  /** @type {Array<object>} */
+  let pendingFloats = []
 
   function disposeMesh(mesh) {
     if (!mesh) return
@@ -283,8 +285,32 @@ export function createLake(scene) {
     water.geometry.computeBoundingSphere()
   }
 
+  function attachFloat(item) {
+    floatRoot.add(item.group)
+    floats.push(item)
+    layoutFloats()
+  }
+
+  function flushPendingFloats() {
+    if (!pendingFloats.length || isViewBusy?.()) return
+    const ready = pendingFloats
+    pendingFloats = []
+    for (const item of ready) attachFloat(item)
+  }
+
   function clearFloats() {
     floatEpoch += 1
+    for (const item of pendingFloats) {
+      item.mesh?.dispose?.()
+      item.group?.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.geometry?.dispose?.()
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.())
+          else obj.material?.dispose?.()
+        }
+      })
+    }
+    pendingFloats = []
     for (const item of floats) {
       floatRoot.remove(item.group)
       item.mesh?.dispose?.()
@@ -349,15 +375,15 @@ export function createLake(scene) {
           group.add(mesh)
           mesh.position.y -= minY
           group.rotation.y = yaw
-          floatRoot.add(group)
-          floats.push({
+          const item = {
             group,
             mesh,
             u: lx,
             v: lz,
             phase,
-          })
-          layoutFloats()
+          }
+          if (isViewBusy?.()) pendingFloats.push(item)
+          else attachFloat(item)
         })
         .catch((err) => {
           if (String(err?.message || err) !== 'cancelled') {
@@ -533,6 +559,7 @@ export function createLake(scene) {
 
   function update(dt, _lifeProgress, nextSeason = seasonIndex) {
     if (!active) return
+    flushPendingFloats()
     if ((nextSeason | 0) !== seasonIndex) applySeasonLook(nextSeason)
     if (seasonIndex !== 3) {
       waveTime += Math.max(0, dt) * 1.25

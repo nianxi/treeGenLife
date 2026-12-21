@@ -557,6 +557,7 @@ export function createWorld(canvas, graphics = null) {
   // While dragging the view, freeze shadow re-bakes — biggest orbit hitch vs Studio.
   let orbiting = false
   let shadowResume = 0
+  let viewBusyUntil = 0
   let contextLost = false
   controls.addEventListener('start', () => {
     orbiting = true
@@ -564,6 +565,8 @@ export function createWorld(canvas, graphics = null) {
   })
   controls.addEventListener('end', () => {
     orbiting = false
+    // Keep swaps off the first coasting frames after release.
+    viewBusyUntil = performance.now() + 240
     if (gfx.shadows) shadowResume = 2
   })
 
@@ -718,7 +721,7 @@ export function createWorld(canvas, graphics = null) {
   const plantRoot = new THREE.Group()
   scene.add(plantRoot)
 
-  const lake = createLake(scene)
+  const lake = createLake(scene, { isViewBusy: () => orbiting || performance.now() < viewBusyUntil })
   lakeCarve = (x, z, baseH) => lake.carveHeight(x, z, baseH)
 
   const weather = createWeatherSystem(scene, gfx)
@@ -728,6 +731,7 @@ export function createWorld(canvas, graphics = null) {
   const companions = createCompanions(scene, {
     terrainHeight,
     getLakeBasin: () => lake.getBasin(),
+    isViewBusy: () => orbiting || performance.now() < viewBusyUntil,
   })
 
   // Bake Sky + day dome into a PMREM so the lake mirrors sky blue.
@@ -1187,6 +1191,10 @@ export function createWorld(canvas, graphics = null) {
     return orbiting
   }
 
+  function isViewBusy() {
+    return orbiting || performance.now() < viewBusyUntil
+  }
+
   function tickShadows() {
     if (!gfx.shadows || orbiting) return
     if (shadowResume > 0) {
@@ -1312,6 +1320,7 @@ export function createWorld(canvas, graphics = null) {
     setBloom,
     render,
     isOrbiting,
+    isViewBusy,
     tickShadows,
     dispose() {
       window.removeEventListener('resize', onResize)

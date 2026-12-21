@@ -235,7 +235,7 @@ function displayHeight(kind, stageProgress) {
  * Seasonal understory + a fixed rock scatter from TreeGen presets.
  * Plants cycle birth → death; rocks stay for the whole life.
  */
-export function createCompanions(scene, { terrainHeight, getLakeBasin } = {}) {
+export function createCompanions(scene, { terrainHeight, getLakeBasin, isViewBusy } = {}) {
   const root = new THREE.Group()
   root.name = 'Companions'
   scene.add(root)
@@ -351,12 +351,36 @@ export function createCompanions(scene, { terrainHeight, getLakeBasin } = {}) {
   }
 
   function clearSlot(slot) {
+    if (slot.readyMesh) {
+      slot.readyMesh.dispose?.()
+      slot.readyMesh = null
+    }
     if (slot.mesh) {
       slot.group.remove(slot.mesh)
       slot.mesh.dispose?.()
       slot.mesh = null
     }
     slot.displayedKey = ''
+  }
+
+  function attachCompanionMesh(slot, mesh, key, phase, ageKey, stageProgress) {
+    mesh.traverse((obj) => {
+      if (obj.isMesh) {
+        // Companions casting shadows tank orbit FPS next to a dense spruce.
+        obj.castShadow = false
+        obj.receiveShadow = false
+      }
+    })
+    if (phase === 'wilt') applyWiltTint(mesh, 0.85)
+    const h = Math.max(0.08, mesh.parameters?.height || 0.4)
+    // Keep wilt height close to bloom so they don't "pop" smaller before the shrink phase.
+    const target = displayHeight(slot.kind, ageKey === 2 ? 0.7 : stageProgress)
+    mesh.scale.setScalar(Math.max(0.05, target / h))
+    clearSlot(slot)
+    slot.mesh = mesh
+    slot.group.add(mesh)
+    slot.displayedKey = key
+    slot.pendingBuild = false
   }
 
   function removeSlot(slot) {
@@ -486,23 +510,16 @@ export function createCompanions(scene, { terrainHeight, getLakeBasin } = {}) {
           mesh.dispose?.()
           return
         }
-        mesh.traverse((obj) => {
-          if (obj.isMesh) {
-            // Companions casting shadows tank orbit FPS next to a dense spruce.
-            obj.castShadow = false
-            obj.receiveShadow = false
-          }
-        })
-        if (phase === 'wilt') applyWiltTint(mesh, 0.85)
-        const h = Math.max(0.08, mesh.parameters?.height || 0.4)
-        // Keep wilt height close to bloom so they don't "pop" smaller before the shrink phase.
-        const target = displayHeight(slot.kind, ageKey === 2 ? 0.7 : stageProgress)
-        mesh.scale.setScalar(Math.max(0.05, target / h))
-        clearSlot(slot)
-        slot.mesh = mesh
-        slot.group.add(mesh)
-        slot.displayedKey = key
-        slot.pendingBuild = false
+        if (isViewBusy?.()) {
+          if (slot.readyMesh) slot.readyMesh.dispose?.()
+          slot.readyMesh = mesh
+          slot.readyKey = key
+          slot.readyPhase = phase
+          slot.readyAgeKey = ageKey
+          slot.readyStage = stageProgress
+          return
+        }
+        attachCompanionMesh(slot, mesh, key, phase, ageKey, stageProgress)
       })
       .catch((err) => {
         if (String(err?.message || err) !== 'cancelled') {
@@ -614,6 +631,22 @@ export function createCompanions(scene, { terrainHeight, getLakeBasin } = {}) {
     for (const rock of rocks) {
       rock.group.position.y =
         heightAt(rock.x, rock.z, lifeProgress, seasonIndex, ageYears) - 0.05
+    }
+
+    if (!isViewBusy?.()) {
+      for (const slot of slots) {
+        if (!slot.readyMesh) continue
+        const mesh = slot.readyMesh
+        slot.readyMesh = null
+        attachCompanionMesh(
+          slot,
+          mesh,
+          slot.readyKey,
+          slot.readyPhase,
+          slot.readyAgeKey,
+          slot.readyStage,
+        )
+      }
     }
 
     rebuildBudget = 1

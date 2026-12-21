@@ -369,6 +369,7 @@ const state = {
   targetScale: null,
   scrubbing: false,
   scrubWasPlaying: false,
+  swapPending: null,
 }
 
 /** Keep fill gradient mapped to the full track (not stretched to fill width). */
@@ -457,11 +458,81 @@ function removeChristmasLights() {
 function clearPlant() {
   removeChristmasLights()
   studioFx.detach()
+  if (state.swapPending?.next) {
+    state.swapPending.next.dispose?.()
+    state.swapPending = null
+  }
   if (state.tree) {
     world.plantRoot.remove(state.tree)
     state.tree.dispose?.()
     state.tree = null
   }
+}
+
+function commitTree(next, { ageInt, progress, visual }) {
+  const allowShadow = !!world.graphics?.settings?.shadows
+  next.traverse((obj) => {
+    if (obj.isMesh) {
+      // Leaf alpha shadows are expensive; bark alone keeps a readable contact.
+      const bark = allowShadow && obj.name === 'bark'
+      obj.castShadow = bark
+      obj.receiveShadow = bark
+    }
+  })
+
+  const keepHeight =
+    state.currentScale != null && state.meshHeight > 0
+      ? state.currentScale * state.meshHeight
+      : null
+
+  clearPlant()
+  state.tree = next
+  world.plantRoot.add(next)
+  state.displayedAge = ageInt
+  state.meshHeight = Math.max(
+    0.35,
+    next.parameters?.height || cachedEstimateHeight(state.seed, ageInt, progress),
+  )
+
+  // Keep the on-screen height across rebuilds; only topology swaps.
+  if (keepHeight != null) {
+    state.currentScale = keepHeight / state.meshHeight
+    state.tree.scale.setScalar(state.currentScale)
+    applyTreeScale(false)
+  } else {
+    applyTreeScale(true)
+  }
+  // First shot: frame for mid-life stature so the viewport just fits a 壮年 tree.
+  // Seedling starts small; later growth fills the same framing (camera stays put).
+  if (!state.framed) {
+    world.updateTerrain(progress, visual.seasonIndex, state.age)
+    const midlifeH = continuousTargetHeight(state.seed, 0.55)
+    world.frameOpening(midlifeH)
+    state.framed = true
+  }
+  world.setLeafSource(next)
+  studioFx.attach(next, state.seed)
+  studioFx.sync(visual)
+  syncChristmasLights(visual, progress)
+  state.lastSeasonMesh = visual.seasonIndex
+  state.lastCanopyStep = visual.canopyStep ?? -1
+  state.bareMesh = progress >= 0.88 || (visual.canopy ?? 1) <= 0.02
+}
+
+function flushPendingSwap() {
+  const pending = state.swapPending
+  if (!pending || !state.seed || world.isViewBusy?.()) return
+  state.swapPending = null
+  const progress = lifeProgressNow()
+  const ageInt = meshAgeFor(state.age, state.seed.lifeSpan)
+  const { visual } = currentVisual()
+  const canopyStep = visual.canopyStep ?? 0
+  if (pending.ageInt !== ageInt || pending.canopyStep !== canopyStep) {
+    pending.next.dispose?.()
+    rebuildTree(true)
+    return
+  }
+  commitTree(pending.next, { ageInt, progress, visual })
 }
 
 function syncChristmasLights(visual, progress) {
@@ -627,53 +698,17 @@ async function rebuildTree(force = false) {
       next.dispose?.()
       return
     }
-    const allowShadow = !!world.graphics?.settings?.shadows
-    next.traverse((obj) => {
-      if (obj.isMesh) {
-        // Leaf alpha shadows are expensive; bark alone keeps a readable contact.
-        const bark = allowShadow && obj.name === 'bark'
-        obj.castShadow = bark
-        obj.receiveShadow = bark
+    // Uploading a new crown during orbit costs ~30ms — hold it until the drag ends.
+    if (state.tree && !force && world.isViewBusy?.()) {
+      if (state.swapPending?.next) state.swapPending.next.dispose?.()
+      state.swapPending = {
+        next,
+        ageInt,
+        canopyStep: visual.canopyStep ?? -1,
       }
-    })
-
-    const keepHeight =
-      state.currentScale != null && state.meshHeight > 0
-        ? state.currentScale * state.meshHeight
-        : null
-
-    clearPlant()
-    state.tree = next
-    world.plantRoot.add(next)
-    state.displayedAge = ageInt
-    state.meshHeight = Math.max(
-      0.35,
-      next.parameters?.height || cachedEstimateHeight(state.seed, ageInt, progress),
-    )
-
-    // Keep the on-screen height across rebuilds; only topology swaps.
-    if (keepHeight != null) {
-      state.currentScale = keepHeight / state.meshHeight
-      state.tree.scale.setScalar(state.currentScale)
-      applyTreeScale(false)
-    } else {
-      applyTreeScale(true)
+      return
     }
-    // First shot: frame for mid-life stature so the viewport just fits a 壮年 tree.
-    // Seedling starts small; later growth fills the same framing (camera stays put).
-    if (!state.framed) {
-      world.updateTerrain(progress, visual.seasonIndex, state.age)
-      const midlifeH = continuousTargetHeight(state.seed, 0.55)
-      world.frameOpening(midlifeH)
-      state.framed = true
-    }
-    world.setLeafSource(next)
-    studioFx.attach(next, state.seed)
-    studioFx.sync(visual)
-    syncChristmasLights(visual, progress)
-    state.lastSeasonMesh = visual.seasonIndex
-    state.lastCanopyStep = visual.canopyStep ?? -1
-    state.bareMesh = progress >= 0.88 || (visual.canopy ?? 1) <= 0.02
+    commitTree(next, { ageInt, progress, visual })
   } catch (err) {
     console.error(err)
     showToast(`生成失败：${err.message || err}`)
@@ -1074,7 +1109,7 @@ function tick(now) {
       setPlayMode('replay')
       ambience.setPaused(true)
       if (!state.rebuilding) rebuildTree(true)
-    } else if (!state.rebuilding) {
+    } else if (!state.rebuilding && !state.swapPending) {
       const { visual, lifeProgress } = snap
       const nextMeshAge = meshAgeFor(state.age, state.seed.lifeSpan)
       const canopyStep = visual.canopyStep ?? 0
@@ -1106,6 +1141,7 @@ function tick(now) {
 
   tickTreeScale(dt)
   world.tickTerrain?.(dt)
+  flushPendingSwap()
   world.tickShadows?.()
 
   // Wind every other frame is enough; keep it running while orbiting.
